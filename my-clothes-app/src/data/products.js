@@ -2,8 +2,8 @@
 
 // Valid categories for search: 'hoodies', 'pants', 'jeans', 'jorts', 'shirts'
 export const initialProducts = [
-  { id: 1, name: "Interlude Essential Item 1", category: "hoodies", price: 3500, image: "image 1" },
-  { id: 2, name: "Interlude Essential Item 2", category: "pants", price: 3000, image: "image 2" },
+  { id: 1, name: "Interlude Essential Item 1", category: "hoodies", price: 3500, image: "/images/hoodie1.jpeg.jpeg" },
+  { id: 2, name: "Interlude Essential Item 2", category: "pants", price: 3000, image: "" },
   { id: 3, name: "Interlude Essential Item 3", category: "jeans", price: 3800, image: "image 3" },
   { id: 4, name: "Interlude Essential Item 4", category: "jorts", price: 2500, image: "image 4" },
   { id: 5, name: "Interlude Essential Item 5", category: "shirts", price: 2200, image: "image 5" },
