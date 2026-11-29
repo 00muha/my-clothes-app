@@ -51,15 +51,18 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
               onClick={() => handleOpenProduct(item)}
               className="group cursor-pointer bg-white border border-neutral-200 rounded-xl overflow-hidden hover:border-black hover:shadow-md transition flex flex-col"
             >
-              {/* Image Placeholder Container (Replace with <img> when you add your photos) */}
-              <div className="aspect-[3/4] bg-neutral-100 flex flex-col items-center justify-center p-6 relative group-hover:bg-neutral-200/70 transition">
-                <span className="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">
-                  [{item.category}]
-                </span>
-                <span className="text-xl font-black text-neutral-700 tracking-tight">
-                  {item.image}
-                </span>
-                <span className="mt-4 text-xs bg-white/90 text-neutral-800 px-3 py-1 rounded-full font-medium shadow-sm">
+              <div className="aspect-[3/4] bg-neutral-100 relative overflow-hidden group-hover:bg-neutral-200/70 transition">
+                {item.image ? (
+                  <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center p-6">
+                    <span className="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">
+                      [{item.category}]
+                    </span>
+                    <span className="text-sm font-medium text-neutral-500">Image coming soon</span>
+                  </div>
+                )}
+                <span className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs bg-white/90 text-neutral-800 px-3 py-1 rounded-full font-medium shadow-sm">
                   Click to select size
                 </span>
               </div>
@@ -108,9 +111,16 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
               </button>
             </div>
 
-            {/* Placeholder Preview */}
-            <div className="my-5 h-44 bg-neutral-100 rounded-xl flex items-center justify-center font-bold text-neutral-600">
-              {selectedProduct.image}
+            <div className="my-5 h-56 bg-neutral-100 rounded-xl overflow-hidden flex items-center justify-center">
+              {selectedProduct.image ? (
+                <img
+                  src={selectedProduct.image}
+                  alt={selectedProduct.name}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <span className="text-sm font-medium text-neutral-500">Image coming soon</span>
+              )}
             </div>
 
             {/* Size Selection: Medium or Large */}
