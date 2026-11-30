@@ -16,8 +16,14 @@ const initialSalesChannels = [
   { name: 'Walk-in', enabled: true },
 ];
 
+const emptySaleLine = () => ({
+  key: `${Date.now()}-${Math.random()}`, productId: '', size: 'Medium', quantity: '1', amount: '',
+});
+
+const currentTime = () => Date.now();
+
 const emptySaleForm = () => ({
-  customer: '', channel: 'Instagram', productId: '', size: 'Medium', quantity: '1', amount: '', payment: 'Confirmed', date: new Date().toISOString().slice(0, 10),
+  customer: '', channel: 'Instagram', lines: [emptySaleLine()], payment: 'Confirmed', date: new Date().toISOString().slice(0, 10),
 });
 
 function loadJson(key, fallback) {
@@ -142,66 +148,107 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
     },
   });
 
-  const changeSaleForm = (changes) => {
+  const findProduct = (productId) => products.find((item) => String(item.id) === String(productId));
+
+  const clearSaleNotes = () => {
     setSaleError('');
     setSaleMessage('');
-    setManualForm((current) => {
-      const next = { ...current, ...changes };
-      // Suggest the total from the price of one piece; it can still be edited.
-      if ('productId' in changes || 'quantity' in changes) {
-        const product = products.find((item) => String(item.id) === next.productId);
-        const unitPrice = product
-          ? Number(getProductStock(product.id).selling || 0) || product.price
-          : 0;
-        next.amount = product && Number(next.quantity) > 0
-          ? String(unitPrice * Number(next.quantity))
-          : '';
-      }
-      return next;
-    });
   };
+
+  const changeSaleForm = (changes) => {
+    clearSaleNotes();
+    setManualForm((current) => ({ ...current, ...changes }));
+  };
+
+  const changeSaleLine = (key, changes) => {
+    clearSaleNotes();
+    setManualForm((current) => ({
+      ...current,
+      lines: current.lines.map((line) => {
+        if (line.key !== key) return line;
+        const next = { ...line, ...changes };
+        // Suggest the amount from the price of one piece; it can still be edited.
+        if ('productId' in changes || 'quantity' in changes) {
+          const product = findProduct(next.productId);
+          const unitPrice = product
+            ? Number(getProductStock(product.id).selling || 0) || product.price
+            : 0;
+          next.amount = product && Number(next.quantity) > 0
+            ? String(unitPrice * Number(next.quantity))
+            : '';
+        }
+        return next;
+      }),
+    }));
+  };
+
+  const addSaleLine = () => {
+    clearSaleNotes();
+    setManualForm((current) => ({ ...current, lines: [...current.lines, emptySaleLine()] }));
+  };
+
+  const removeSaleLine = (key) => {
+    clearSaleNotes();
+    setManualForm((current) => ({ ...current, lines: current.lines.filter((line) => line.key !== key) }));
+  };
+
+  const saleTotal = manualForm.lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
 
   const addManualSale = (event) => {
     event.preventDefault();
-    const product = products.find((item) => String(item.id) === manualForm.productId);
-    const quantity = Number(manualForm.quantity);
-    if (!manualForm.customer.trim() || !product || manualForm.amount === '') return;
+    const { lines, ...details } = manualForm;
+    if (!details.customer.trim()) return;
 
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      setSaleError('Quantity must be 1 or more.');
-      return;
+    // Take every item from a copy of the stock, and only save if they all fit.
+    const nextStock = { ...stock };
+    const newSales = [];
+    const now = currentTime();
+
+    for (const [index, line] of lines.entries()) {
+      const product = findProduct(line.productId);
+      const quantity = Number(line.quantity);
+      if (!product || line.amount === '') return;
+
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        setSaleError('Quantity must be 1 or more.');
+        return;
+      }
+
+      const sizeKey = line.size.toLowerCase();
+      const inStock = Number(getProductStock(product.id)[sizeKey] || 0);
+      const record = nextStock[product.id] === stock[product.id]
+        ? getProductStock(product.id)
+        : nextStock[product.id];
+      const available = Number(record[sizeKey] || 0);
+
+      if (quantity > available) {
+        setSaleError(inStock === 0
+          ? `${product.name} has no ${line.size} in stock. Update it in Stock first.`
+          : `Only ${inStock} ${line.size} left for ${product.name}.`);
+        return;
+      }
+
+      nextStock[product.id] = { ...record, [sizeKey]: available - quantity };
+      newSales.push({
+        id: `MS-${now}-${index}`,
+        ...details,
+        customer: details.customer.trim(),
+        productId: product.id,
+        productName: product.name,
+        category: product.category,
+        size: line.size,
+        quantity,
+        unitCost: Number(record.cost || 0),
+        amount: Number(line.amount),
+        createdAt: new Date(now).toISOString(),
+      });
     }
 
-    const sizeKey = manualForm.size.toLowerCase();
-    const productStock = getProductStock(product.id);
-    const available = Number(productStock[sizeKey] || 0);
-
-    if (quantity > available) {
-      setSaleError(available === 0
-        ? `${product.name} has no ${manualForm.size} in stock. Update it in Stock first.`
-        : `Only ${available} ${manualForm.size} left for ${product.name}.`);
-      return;
-    }
-
-    saveStock({
-      ...stock,
-      [product.id]: { ...productStock, [sizeKey]: available - quantity },
-    });
-    setManualSales((current) => [{
-      id: `MS-${Date.now()}`,
-      ...manualForm,
-      customer: manualForm.customer.trim(),
-      productId: product.id,
-      productName: product.name,
-      category: product.category,
-      quantity,
-      unitCost: Number(productStock.cost || 0),
-      amount: Number(manualForm.amount),
-      createdAt: new Date().toISOString(),
-    }, ...current]);
-    setManualForm({ ...emptySaleForm(), channel: manualForm.channel });
+    saveStock(nextStock);
+    setManualSales((current) => [...newSales, ...current]);
+    setManualForm({ ...emptySaleForm(), channel: details.channel });
     setSaleError('');
-    setSaleMessage(`Sale added. ${product.name} ${manualForm.size}: ${available - quantity} left.`);
+    setSaleMessage(`Sale added: ${newSales.length} ${newSales.length === 1 ? 'item' : 'items'}, ${fmt(saleTotal)}.`);
   };
 
   const updateSalePayment = (id, payment) => {
@@ -568,32 +615,46 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
                 <label className="block text-xs font-bold text-neutral-500">Customer name
                   <input required value={manualForm.customer} onChange={(event) => changeSaleForm({ customer: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
                 </label>
-                <label className="block text-xs font-bold text-neutral-500">Item sold
-                  <select required value={manualForm.productId} onChange={(event) => changeSaleForm({ productId: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
-                    <option value="">Choose an item</option>
-                    {products.map((product) => {
-                      const productStock = getProductStock(product.id);
-                      return (
-                        <option key={product.id} value={product.id}>
-                          {`${product.name} (${product.category}): M ${productStock.medium || 0}, L ${productStock.large || 0}`}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-xs font-bold text-neutral-500">Size
-                    <select value={manualForm.size} onChange={(event) => changeSaleForm({ size: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
-                      <option>Medium</option><option>Large</option>
-                    </select>
-                  </label>
-                  <label className="block text-xs font-bold text-neutral-500">Quantity
-                    <input required type="number" min="1" step="1" value={manualForm.quantity} onChange={(event) => changeSaleForm({ quantity: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
-                  </label>
-                </div>
-                <label className="block text-xs font-bold text-neutral-500">Total amount (KES)
-                  <input required type="number" min="0" step="any" value={manualForm.amount} onChange={(event) => changeSaleForm({ amount: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
-                </label>
+                {manualForm.lines.map((line, index) => (
+                  <fieldset key={line.key} className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-black">Item {index + 1}</span>
+                      {manualForm.lines.length > 1 && (
+                        <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => removeSaleLine(line.key)} className="text-neutral-400 hover:text-red-600"><Trash2 size={16} /></button>
+                      )}
+                    </div>
+                    <label className="block text-xs font-bold text-neutral-500">Item sold
+                      <select required value={line.productId} onChange={(event) => changeSaleLine(line.key, { productId: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
+                        <option value="">Choose an item</option>
+                        {products.map((product) => {
+                          const productStock = getProductStock(product.id);
+                          return (
+                            <option key={product.id} value={product.id}>
+                              {`${product.name} (${product.category}): M ${productStock.medium || 0}, L ${productStock.large || 0}`}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                    <div className="grid grid-cols-3 items-end gap-3">
+                      <label className="block text-xs font-bold text-neutral-500">Size
+                        <select value={line.size} onChange={(event) => changeSaleLine(line.key, { size: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-2 py-2.5 text-sm text-neutral-900">
+                          <option>Medium</option><option>Large</option>
+                        </select>
+                      </label>
+                      <label className="block text-xs font-bold text-neutral-500">Quantity
+                        <input required type="number" min="1" step="1" value={line.quantity} onChange={(event) => changeSaleLine(line.key, { quantity: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
+                      </label>
+                      <label className="block text-xs font-bold text-neutral-500">Amount (KES)
+                        <input required type="number" min="0" step="any" value={line.amount} onChange={(event) => changeSaleLine(line.key, { amount: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
+                      </label>
+                    </div>
+                  </fieldset>
+                ))}
+                <button type="button" onClick={addSaleLine} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-300 py-3 text-sm font-bold text-neutral-600 hover:border-black hover:text-black">
+                  <Plus size={16} /> Add another item
+                </button>
+                <div className="flex justify-between text-base font-black"><span>Total</span><span>{fmt(saleTotal)}</span></div>
                 <label className="block text-xs font-bold text-neutral-500">Channel
                   <select value={manualForm.channel} onChange={(event) => changeSaleForm({ channel: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
                     {channels.filter((channel) => channel.enabled).map((channel) => <option key={channel.name}>{channel.name}</option>)}
