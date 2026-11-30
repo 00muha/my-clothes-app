@@ -42,7 +42,7 @@ export default function AdminDashboard({ products, onExit }) {
     customer: '', channel: 'Instagram', amount: '', payment: 'Confirmed', items: '', date: new Date().toISOString().slice(0, 10),
   });
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => localStorage.setItem('interlude_orders', JSON.stringify(orders)), [orders]);
   useEffect(() => localStorage.setItem('interlude_stock', JSON.stringify(stock)), [stock]);
@@ -178,29 +178,45 @@ export default function AdminDashboard({ products, onExit }) {
 
   return (
     <div className="min-h-screen bg-neutral-100 text-neutral-900">
-      <aside className={`fixed inset-y-0 left-0 z-40 bg-neutral-950 px-4 py-6 text-white transition-all duration-300 ${sidebarCollapsed ? 'w-20' : 'w-64'}`}>
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/25"
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-neutral-950 px-4 py-6 text-white transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      >
         <div className="mb-10 flex h-10 items-center gap-3">
           <button
             type="button"
-            aria-label={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
-            onClick={() => setSidebarCollapsed((current) => !current)}
+            aria-label="Close sidebar"
+            onClick={() => setSidebarOpen(false)}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/10"
           >
             <Menu size={20} />
           </button>
-          {!sidebarCollapsed && <span className="text-lg font-black whitespace-nowrap">Interlude.</span>}
+          <span className="text-lg font-black whitespace-nowrap">Interlude.</span>
         </div>
-        <nav className="space-y-1">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setActiveTab(id)}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition ${activeTab === id ? 'bg-white text-black' : 'text-neutral-400 hover:bg-white/5 hover:text-white'}`}
-            >
-              <Icon size={18} /> {label}
-            </button>
-          ))}
-        </nav>
+        {sidebarOpen && (
+          <nav className="space-y-1">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => {
+                  setActiveTab(id);
+                  setSidebarOpen(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition ${activeTab === id ? 'bg-white text-black' : 'text-neutral-400 hover:bg-white/5 hover:text-white'}`}
+              >
+                <Icon size={18} /> {label}
+              </button>
+            ))}
+          </nav>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -208,19 +224,29 @@ export default function AdminDashboard({ products, onExit }) {
             onExit();
           }}
           className="absolute bottom-6 left-4 flex h-12 items-center justify-center gap-3 rounded-xl border border-white/10 px-4 text-sm font-bold text-neutral-300 hover:bg-white hover:text-black"
-          style={{ width: sidebarCollapsed ? '48px' : '224px' }}
+          style={{ width: '224px' }}
         >
           <LogOut size={18} />
-          {!sidebarCollapsed && <span>Logout</span>}
+          <span>Logout</span>
         </button>
       </aside>
 
-      <main className={`min-h-screen p-6 transition-all duration-300 ${sidebarCollapsed ? 'ml-20' : 'ml-64'}`}>
+      <main className="min-h-screen w-full p-6">
         <div className="mx-auto max-w-7xl">
           <header className="mb-8 flex items-end justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-400">Superuser dashboard</p>
-              <h1 className="mt-1 text-3xl font-black">{tabs.find((tab) => tab.id === activeTab)?.label}</h1>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                aria-label="Open sidebar"
+                onClick={() => setSidebarOpen(true)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-neutral-300 bg-white hover:border-black"
+              >
+                <Menu size={22} />
+              </button>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-400">Superuser dashboard</p>
+                <h1 className="mt-1 text-3xl font-black">{tabs.find((tab) => tab.id === activeTab)?.label}</h1>
+              </div>
             </div>
             <div className="flex items-center gap-3">
               {activeTab === 'orders' && (
