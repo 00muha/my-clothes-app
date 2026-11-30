@@ -6,7 +6,6 @@ export const LoginModal = ({
   onClose,
   currentUser,
   onLogin,
-  onLogout,
   onAdminLogin,
 }) => {
   const [mode, setMode] = useState('login');
@@ -215,13 +214,6 @@ export const LoginModal = ({
             <p className="text-sm text-neutral-500">Signed in as</p>
             <h2 className="mt-1 text-2xl font-black text-neutral-900">{currentUser.name}</h2>
             <p className="mt-1 text-sm text-neutral-500">{currentUser.email !== 'N/A' ? currentUser.email : currentUser.phone}</p>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="mt-8 w-full rounded-xl border border-neutral-300 py-3 text-sm font-bold hover:border-black"
-            >
-              Log out
-            </button>
           </div>
         ) : (
           <>

@@ -18,6 +18,7 @@ function App() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isAdminView, setIsAdminView] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(() => window.location.hash === '#admin');
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => sessionStorage.getItem('interlude_admin') === 'true');
 
   // Member database saved in browser localStorage
   const [membersDatabase, setMembersDatabase] = useState(() => {
@@ -111,8 +112,21 @@ function App() {
     setIsLoginOpen(false);
   };
 
-  const handleLogout = () => {
-    setCurrentUser(null);
+  const handleAdminAuthenticate = () => {
+    sessionStorage.setItem('interlude_admin', 'true');
+    setIsAdminAuthenticated(true);
+  };
+
+  const handleAdminExit = () => {
+    setIsAdminView(false);
+    setIsAdminOpen(false);
+    window.location.hash = '';
+  };
+
+  const handleAdminLogout = () => {
+    sessionStorage.removeItem('interlude_admin');
+    setIsAdminAuthenticated(false);
+    handleAdminExit();
   };
 
   const handleCheckout = (cart, paymentMethod, phone = '') => {
@@ -144,6 +158,9 @@ function App() {
         cartCount={totalCartItems}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenLogin={() => setIsLoginOpen(true)}
+        isAdminPage={isAdminView || isAdminOpen}
+        isAdminLoggedIn={isAdminAuthenticated}
+        onAdminLogout={handleAdminLogout}
         currentUser={currentUser}
         onResetHome={() => setSearchQuery('')}
         onOpenAdmin={() => {
@@ -155,10 +172,9 @@ function App() {
       {isAdminView || isAdminOpen ? (
         <AdminDashboard
           products={initialProducts}
-          onExit={() => {
-            setIsAdminView(false);
-            window.location.hash = '';
-          }}
+          authenticated={isAdminAuthenticated}
+          onAuthenticate={handleAdminAuthenticate}
+          onExit={handleAdminExit}
         />
       ) : (
         <ProductGrid
@@ -182,11 +198,10 @@ function App() {
         onClose={() => setIsLoginOpen(false)}
         currentUser={currentUser}
         onLogin={handleLogin}
-        onLogout={handleLogout}
         onAdminLogin={() => {
           setIsLoginOpen(false);
           setIsAdminView(true);
-          sessionStorage.setItem('interlude_admin', 'true');
+          handleAdminAuthenticate();
           window.location.hash = 'admin';
         }}
       />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, BarChart3, Boxes, Menu, ShoppingBag, Store,
-  LogOut, Plus, Search,
+  Plus, Search,
 } from 'lucide-react';
 
 const ADMIN_PIN = '0000';
@@ -25,8 +25,7 @@ function loadJson(key, fallback) {
   }
 }
 
-export default function AdminDashboard({ products, onExit }) {
-  const [authenticated, setAuthenticated] = useState(() => sessionStorage.getItem('interlude_admin') === 'true');
+export default function AdminDashboard({ products, authenticated, onAuthenticate, onExit }) {
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
@@ -79,8 +78,7 @@ export default function AdminDashboard({ products, onExit }) {
   const handleLogin = (event) => {
     event.preventDefault();
     if (pin === ADMIN_PIN) {
-      sessionStorage.setItem('interlude_admin', 'true');
-      setAuthenticated(true);
+      onAuthenticate();
       setPinError('');
     } else {
       setPinError('Incorrect admin PIN');
@@ -218,18 +216,6 @@ export default function AdminDashboard({ products, onExit }) {
             ))}
           </nav>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            sessionStorage.removeItem('interlude_admin');
-            onExit();
-          }}
-          className="absolute bottom-6 left-4 flex h-12 items-center justify-center gap-3 rounded-xl border border-white/10 px-4 text-sm font-bold text-neutral-300 hover:bg-white hover:text-black"
-          style={{ width: '224px' }}
-        >
-          <LogOut size={18} />
-          <span>Logout</span>
-        </button>
       </aside>
 
       <main className="min-h-screen w-full p-6">
@@ -256,16 +242,6 @@ export default function AdminDashboard({ products, onExit }) {
                   <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search orders" className="rounded-xl border border-neutral-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-black" />
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  sessionStorage.removeItem('interlude_admin');
-                  onExit();
-                }}
-                className="rounded-full border border-neutral-300 bg-white px-5 py-2.5 text-sm font-bold text-neutral-700 hover:border-black hover:text-black"
-              >
-                Logout
-              </button>
             </div>
           </header>
 

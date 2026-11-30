@@ -6,6 +6,9 @@ export const Navbar = ({
   cartCount,
   onOpenCart,
   onOpenLogin,
+  isAdminPage,
+  isAdminLoggedIn,
+  onAdminLogout,
   currentUser,
   onResetHome,
   onOpenAdmin,
@@ -55,7 +58,7 @@ export const Navbar = ({
           </div>
         </div>
 
-        {/* Right Controls: Home, Cart, Login */}
+        {/* Right Controls: Home, Cart, Login (Logout on the admin dashboard) */}
         <nav className="flex items-center gap-6 text-sm font-semibold text-neutral-800">
           <button
             onClick={onResetHome}
@@ -76,12 +79,15 @@ export const Navbar = ({
             )}
           </button>
 
-          <button
-            onClick={onOpenLogin}
-            className="border border-black px-4 py-1.5 rounded-full hover:bg-black hover:text-white transition cursor-pointer"
-          >
-            Login
-          </button>
+          {/* Admin pages never show Login; Logout takes its place once signed in */}
+          {(!isAdminPage || isAdminLoggedIn) && (
+            <button
+              onClick={isAdminPage ? onAdminLogout : onOpenLogin}
+              className="border border-black px-4 py-1.5 rounded-full hover:bg-black hover:text-white transition cursor-pointer"
+            >
+              {isAdminPage ? 'Logout' : 'Login'}
+            </button>
+          )}
 
           {/* Admin Entry - Only visible to admin users */}
           {currentUser?.isAdmin && (
