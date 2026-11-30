@@ -146,6 +146,12 @@ function App() {
         currentUser={currentUser}
         onLogin={handleLogin}
         onLogout={handleLogout}
+        onAdminLogin={() => {
+          setIsLoginOpen(false);
+          setIsAdminView(true);
+          sessionStorage.setItem('interlude_admin', 'true');
+          window.location.hash = 'admin';
+        }}
       />
     </div>
   );

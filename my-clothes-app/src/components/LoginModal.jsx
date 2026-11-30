@@ -7,6 +7,7 @@ export const LoginModal = ({
   currentUser,
   onLogin,
   onLogout,
+  onAdminLogin,
 }) => {
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
@@ -18,6 +19,8 @@ export const LoginModal = ({
   const [phoneFlow, setPhoneFlow] = useState(false);
   const [phoneStep, setPhoneStep] = useState('phone');
   const [phoneError, setPhoneError] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginStep, setLoginStep] = useState('identity');
 
   if (!isOpen) return null;
 
@@ -37,15 +40,92 @@ export const LoginModal = ({
   const handleSubmit = (event) => {
     event.preventDefault();
 
+    if (mode === 'login' && loginStep === 'identity') {
+      if (!email.trim()) {
+        setLoginError('Enter your email or Admin');
+        return;
+      }
+      setLoginError('');
+      setLoginStep('password');
+      return;
+    }
+
     if (mode === 'signup' && !name.trim()) return;
 
-    completeSignIn({
-      name: name.trim() || email.split('@')[0] || 'Interlude Member',
+    if (mode === 'login' && email.trim().toLowerCase() === 'admin') {
+      if (password === '0000') {
+        setLoginError('');
+        setPassword('');
+        onAdminLogin?.();
+        onClose();
+        return;
+      }
+
+      setLoginError('Incorrect admin password');
+      return;
+    }
+
+    if (mode === 'login' && !password) {
+      setLoginError('Enter your password');
+      return;
+    }
+
+    if (mode === 'login') {
+      let members;
+      try {
+        members = JSON.parse(localStorage.getItem('interlude_members') || '[]');
+      } catch {
+        members = [];
+      }
+
+      const account = members.find((member) =>
+        (member.email || '').toLowerCase() === email.trim().toLowerCase()
+      );
+
+      if (!account) {
+        setLoginError('No account found for this email');
+        return;
+      }
+
+      if (account.password !== password) {
+        setLoginError('Incorrect password');
+        return;
+      }
+
+      setLoginError('');
+      completeSignIn(account);
+      return;
+    }
+
+    if (mode === 'signup' && password !== confirmPassword) {
+      setLoginError('Passwords do not match');
+      return;
+    }
+
+    setLoginError('');
+
+    const member = {
+      name: name.trim() || email.trim().split('@')[0] || 'Interlude Member',
       email: email.trim(),
       phone: phone.trim() || 'N/A',
+      password,
       provider: 'Email',
       joinedAt: new Date().toLocaleString(),
-    });
+    };
+
+    let members;
+    try {
+      members = JSON.parse(localStorage.getItem('interlude_members') || '[]');
+    } catch {
+      members = [];
+    }
+
+    localStorage.setItem('interlude_members', JSON.stringify([
+      member,
+      ...members.filter((savedMember) => savedMember.email !== member.email),
+    ]));
+
+    completeSignIn(member);
   };
 
   const handlePhoneContinue = (event) => {
@@ -252,6 +332,10 @@ export const LoginModal = ({
                       setPhoneFlow(false);
                       setPhoneStep('phone');
                       setPhoneError('');
+                      setLoginStep('identity');
+                      setPassword('');
+                      setConfirmPassword('');
+                      setLoginError('');
                     }}
                     className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'login' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
                   >
@@ -332,17 +416,49 @@ export const LoginModal = ({
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-3">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-neutral-800">Email address</label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="name@example.com"
-                      className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                    />
-                  </div>
+                  {mode === 'login' && loginStep === 'identity' && (
+                    <div>
+                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Email address or Admin</label>
+                      <input
+                        type="text"
+                        required
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="name@example.com or Admin"
+                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                      />
+                    </div>
+                  )}
+
+                  {mode === 'login' && loginStep === 'password' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginStep('identity');
+                          setPassword('');
+                          setLoginError('');
+                        }}
+                        className="text-sm font-bold text-neutral-500 hover:text-black"
+                      >
+                        ← Change account
+                      </button>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-bold text-neutral-800">
+                          {email.trim().toLowerCase() === 'admin' ? 'Admin password' : 'Password'}
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          autoFocus
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder={email.trim().toLowerCase() === 'admin' ? 'Enter admin password' : 'Enter your password'}
+                          className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                        />
+                      </div>
+                    </>
+                  )}
 
                   {mode === 'signup' && (
                     <div>
@@ -357,6 +473,22 @@ export const LoginModal = ({
                       />
                     </div>
                   )}
+
+                  {mode === 'signup' && (
+                    <div>
+                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Confirm password</label>
+                      <input
+                        type="password"
+                        required
+                        value={confirmPassword}
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        placeholder="Confirm your password"
+                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                      />
+                    </div>
+                  )}
+
+                  {loginError && <p className="text-sm text-red-500">{loginError}</p>}
 
                   <button type="submit" className="w-full rounded-xl bg-neutral-950 py-3.5 text-sm font-bold text-white transition hover:bg-neutral-800">
                     {mode === 'login' ? 'Continue' : 'Create account'}
