@@ -9,10 +9,14 @@ export const Navbar = ({
   isAdminPage,
   isAdminLoggedIn,
   onAdminLogout,
+  onLogout,
   currentUser,
   onResetHome,
   onOpenAdmin,
 }) => {
+  const showLogout = isAdminPage || Boolean(currentUser);
+  const handleLogoutClick = isAdminPage ? onAdminLogout : onLogout;
+
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">
       {/* Top Announcement & Kenya Flag Bar */}
@@ -58,7 +62,7 @@ export const Navbar = ({
           </div>
         </div>
 
-        {/* Right Controls: Home, Cart, Login (Logout on the admin dashboard) */}
+        {/* Right Controls: Home, Cart, Login/Logout */}
         <nav className="flex items-center gap-6 text-sm font-semibold text-neutral-800">
           <button
             onClick={onResetHome}
@@ -79,13 +83,13 @@ export const Navbar = ({
             )}
           </button>
 
-          {/* Admin pages never show Login; Logout takes its place once signed in */}
+          {/* Logout replaces Login once signed in; admin pages never show Login */}
           {(!isAdminPage || isAdminLoggedIn) && (
             <button
-              onClick={isAdminPage ? onAdminLogout : onOpenLogin}
+              onClick={showLogout ? handleLogoutClick : onOpenLogin}
               className="border border-black px-4 py-1.5 rounded-full hover:bg-black hover:text-white transition cursor-pointer"
             >
-              {isAdminPage ? 'Logout' : 'Login'}
+              {showLogout ? 'Logout' : 'Login'}
             </button>
           )}
 

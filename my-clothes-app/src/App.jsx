@@ -112,6 +112,8 @@ function App() {
     setIsLoginOpen(false);
   };
 
+  const handleLogout = () => setCurrentUser(null);
+
   const handleAdminAuthenticate = () => {
     sessionStorage.setItem('interlude_admin', 'true');
     setIsAdminAuthenticated(true);
@@ -161,6 +163,7 @@ function App() {
         isAdminPage={isAdminView || isAdminOpen}
         isAdminLoggedIn={isAdminAuthenticated}
         onAdminLogout={handleAdminLogout}
+        onLogout={handleLogout}
         currentUser={currentUser}
         onResetHome={() => setSearchQuery('')}
         onOpenAdmin={() => {
@@ -196,7 +199,6 @@ function App() {
       <LoginModal
         isOpen={isLoginOpen}
         onClose={() => setIsLoginOpen(false)}
-        currentUser={currentUser}
         onLogin={handleLogin}
         onAdminLogin={() => {
           setIsLoginOpen(false);

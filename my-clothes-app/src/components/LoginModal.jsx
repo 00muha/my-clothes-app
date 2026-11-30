@@ -4,7 +4,6 @@ import { useState } from 'react';
 export const LoginModal = ({
   isOpen,
   onClose,
-  currentUser,
   onLogin,
   onAdminLogin,
 }) => {
@@ -34,6 +33,9 @@ export const LoginModal = ({
     setPhoneFlow(false);
     setPhoneStep('phone');
     setPhoneError('');
+    setLoginError('');
+    setLoginStep('identity');
+    setMode('login');
   };
 
   const handleSubmit = (event) => {
@@ -206,292 +208,279 @@ export const LoginModal = ({
           ×
         </button>
 
-        {currentUser ? (
-          <div className="py-10 text-center">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-neutral-950 text-2xl font-black text-white">
-              {currentUser.name?.[0]?.toUpperCase() || 'I'}
-            </div>
-            <p className="text-sm text-neutral-500">Signed in as</p>
-            <h2 className="mt-1 text-2xl font-black text-neutral-900">{currentUser.name}</h2>
-            <p className="mt-1 text-sm text-neutral-500">{currentUser.email !== 'N/A' ? currentUser.email : currentUser.phone}</p>
+        {phoneFlow ? (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                setPhoneFlow(false);
+                setPhoneStep('phone');
+                setPhoneError('');
+              }}
+              className="mb-5 flex items-center gap-2 text-sm font-bold text-neutral-500 hover:text-black"
+            >
+              ← Back
+            </button>
+
+            <h2 className="text-center text-[26px] font-bold tracking-tight text-neutral-950">
+              {phoneStep === 'password' ? 'Create password' : phoneStep === 'otp' ? 'Verify phone number' : 'Phone number'}
+            </h2>
+
+            {phoneStep === 'phone' && (
+              <form onSubmit={handlePhoneContinue} className="mt-6">
+                <label className="mb-2 block text-sm font-bold text-neutral-800">Phone number</label>
+                <div className="flex gap-2">
+                  <div className="flex h-[72px] w-32 items-center justify-center rounded-2xl border border-neutral-300 text-lg font-bold">🇰🇪 +254</div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="712 345 678"
+                    className="min-w-0 flex-1 rounded-2xl border border-neutral-300 px-4 text-lg outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+                {phoneError && <p className="mt-3 text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="mt-6 w-full rounded-2xl bg-neutral-950 py-4 text-lg font-bold text-white">
+                  {mode === 'signup' ? 'Send verification code' : 'Continue'}
+                </button>
+              </form>
+            )}
+
+            {phoneStep === 'otp' && mode === 'signup' && (
+              <form onSubmit={handleOtpVerify} className="mt-6">
+                <p className="text-center text-sm text-neutral-500">Enter the 6-digit code sent to +254 {phone}</p>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="000000"
+                  className="mt-5 w-full rounded-2xl border border-neutral-300 px-4 py-4 text-center text-xl tracking-[0.5em] outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                />
+                {phoneError && <p className="mt-3 text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="mt-6 w-full rounded-2xl bg-neutral-950 py-4 text-lg font-bold text-white">
+                  Verify code
+                </button>
+              </form>
+            )}
+
+            {phoneStep === 'password' && mode === 'signup' && (
+              <form onSubmit={handlePhonePasswordCreate} className="mt-6 space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Create password</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Create a password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none focus:border-neutral-950"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Confirm password</label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Confirm your password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none focus:border-neutral-950"
+                  />
+                </div>
+                {phoneError && <p className="text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="w-full rounded-2xl bg-neutral-950 py-4 text-lg font-bold text-white">
+                  Create account
+                </button>
+              </form>
+            )}
           </div>
         ) : (
           <>
-            {phoneFlow ? (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPhoneFlow(false);
-                    setPhoneStep('phone');
-                    setPhoneError('');
-                  }}
-                  className="mb-5 flex items-center gap-2 text-sm font-bold text-neutral-500 hover:text-black"
-                >
-                  ← Back
-                </button>
+            <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200 bg-neutral-50 text-xl font-black text-neutral-950">
+              I
+            </div>
 
-                <h2 className="text-center text-[26px] font-bold tracking-tight text-neutral-950">
-                  {phoneStep === 'password' ? 'Create password' : phoneStep === 'otp' ? 'Verify phone number' : 'Phone number'}
-                </h2>
+            <h2 className="text-center text-[26px] font-bold tracking-tight text-neutral-950">
+              {mode === 'login' ? 'Welcome back' : 'Create your account'}
+            </h2>
+            <p className="mt-2 text-center text-sm text-neutral-500">
+              {mode === 'login' ? 'Log in to continue to Interlude.' : 'Join Interlude. to shop and track orders.'}
+            </p>
 
-                {phoneStep === 'phone' && (
-                  <form onSubmit={handlePhoneContinue} className="mt-6">
-                    <label className="mb-2 block text-sm font-bold text-neutral-800">Phone number</label>
-                    <div className="flex gap-2">
-                      <div className="flex h-[72px] w-32 items-center justify-center rounded-2xl border border-neutral-300 text-lg font-bold">🇰🇪 +254</div>
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
-                        placeholder="712 345 678"
-                        className="min-w-0 flex-1 rounded-2xl border border-neutral-300 px-4 text-lg outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                      />
-                    </div>
-                    {phoneError && <p className="mt-3 text-sm text-red-500">{phoneError}</p>}
-                    <button type="submit" className="mt-6 w-full rounded-2xl bg-neutral-950 py-4 text-lg font-bold text-white">
-                      {mode === 'signup' ? 'Send verification code' : 'Continue'}
-                    </button>
-                  </form>
-                )}
+            <div className="mt-6 grid grid-cols-2 rounded-xl border border-neutral-200 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setPhoneFlow(false);
+                  setPhoneStep('phone');
+                  setPhoneError('');
+                  setLoginStep('identity');
+                  setPassword('');
+                  setConfirmPassword('');
+                  setLoginError('');
+                }}
+                className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'login' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup');
+                  setPhoneFlow(false);
+                  setPhoneStep('phone');
+                  setPhoneError('');
+                }}
+                className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'signup' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
+              >
+                Sign up
+              </button>
+            </div>
 
-                {phoneStep === 'otp' && mode === 'signup' && (
-                  <form onSubmit={handleOtpVerify} className="mt-6">
-                    <p className="text-center text-sm text-neutral-500">Enter the 6-digit code sent to +254 {phone}</p>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={otp}
-                      onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, ''))}
-                      placeholder="000000"
-                      className="mt-5 w-full rounded-2xl border border-neutral-300 px-4 py-4 text-center text-xl tracking-[0.5em] outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                    />
-                    {phoneError && <p className="mt-3 text-sm text-red-500">{phoneError}</p>}
-                    <button type="submit" className="mt-6 w-full rounded-2xl bg-neutral-950 py-4 text-lg font-bold text-white">
-                      Verify code
-                    </button>
-                  </form>
-                )}
+            <div className="mt-5 space-y-3">
+              <button
+                type="button"
+                onClick={() => handleProviderLogin('Google')}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+                  <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.31 2.99-7.35Z"/>
+                  <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.42l-3.23-2.5c-.9.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.12H3.06v2.58A10 10 0 0 0 12 22Z"/>
+                  <path fill="#FBBC05" d="A6.35 6.35 0 0 1 5.39 12c0-.98.17-1.93.5-2.8V6.62H3.06A10 10 0 0 0 2 12c0 1.6.38 3.12 1.06 4.38l2.83-2.18c-.33-.71-.5-1.42-.5-2.2Z"/>
+                  <path fill="#EA4335" d="M12 5.96c1.47 0 2.79.51 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.62l3.33 2.58C7.18 7.72 9.39 5.96 12 5.96Z"/>
+                </svg>
+                Continue with Google
+              </button>
 
-                {phoneStep === 'password' && mode === 'signup' && (
-                  <form onSubmit={handlePhonePasswordCreate} className="mt-6 space-y-4">
-                    <div>
-                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Create password</label>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Create a password"
-                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none focus:border-neutral-950"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Confirm password</label>
-                      <input
-                        type="password"
-                        value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
-                        placeholder="Confirm your password"
-                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none focus:border-neutral-950"
-                      />
-                    </div>
-                    {phoneError && <p className="text-sm text-red-500">{phoneError}</p>}
-                    <button type="submit" className="w-full rounded-2xl bg-neutral-950 py-4 text-lg font-bold text-white">
-                      Create account
-                    </button>
-                  </form>
-                )}
+              <button
+                type="button"
+                onClick={() => handleProviderLogin('Apple')}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-neutral-950" aria-hidden="true">
+                  <path d="M16.7 12.7c0-2.2 1.8-3.25 1.88-3.31a4.03 4.03 0 0 0-3.18-1.72c-1.35-.14-2.64.8-3.32.8-.69 0-1.73-.78-2.86-.75a4.2 4.2 0 0 0-3.54 2.16c-1.51 2.61-.39 6.47 1.08 8.59.72 1.04 1.57 2.2 2.69 2.16 1.08-.04 1.49-.7 2.8-.7 1.3 0 1.67.7 2.81.68 1.16-.02 1.89-1.06 2.6-2.11a8.73 8.73 0 0 0 1.18-2.41 3.78 3.78 0 0 1-2.14-3.39ZM14.43 6.1A3.86 3.86 0 0 0 15.31 3a3.94 3.94 0 0 0-2.56 1.16 3.7 3.7 0 0 0-.91 2.88 3.27 3.27 0 0 0 2.59-.94Z"/>
+                </svg>
+                Continue with Apple
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneFlow(true);
+                  setPhoneStep('phone');
+                  setPhoneError('');
+                }}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+              >
+                <span className="text-lg" aria-hidden="true">📱</span>
+                Continue with phone
+              </button>
+            </div>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-neutral-200" />
+              <span className="text-xs font-medium text-neutral-400">or</span>
+              <div className="h-px flex-1 bg-neutral-200" />
+            </div>
+
+            {mode === 'signup' && (
+              <div className="mb-3">
+                <label className="mb-1.5 block text-sm font-bold text-neutral-800">Full name</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Your name"
+                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                />
               </div>
-            ) : (
-              <>
-                <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200 bg-neutral-50 text-xl font-black text-neutral-950">
-                  I
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              {mode === 'login' && loginStep === 'identity' && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Email address or Admin</label>
+                  <input
+                    type="text"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="name@example.com or Admin"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
                 </div>
+              )}
 
-                <h2 className="text-center text-[26px] font-bold tracking-tight text-neutral-950">
-                  {mode === 'login' ? 'Welcome back' : 'Create your account'}
-                </h2>
-                <p className="mt-2 text-center text-sm text-neutral-500">
-                  {mode === 'login' ? 'Log in to continue to Interlude.' : 'Join Interlude. to shop and track orders.'}
-                </p>
-
-                <div className="mt-6 grid grid-cols-2 rounded-xl border border-neutral-200 p-1">
+              {mode === 'login' && loginStep === 'password' && (
+                <>
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('login');
-                      setPhoneFlow(false);
-                      setPhoneStep('phone');
-                      setPhoneError('');
                       setLoginStep('identity');
                       setPassword('');
-                      setConfirmPassword('');
                       setLoginError('');
                     }}
-                    className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'login' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
+                    className="text-sm font-bold text-neutral-500 hover:text-black"
                   >
-                    Log in
+                    ← Change account
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('signup');
-                      setPhoneFlow(false);
-                      setPhoneStep('phone');
-                      setPhoneError('');
-                    }}
-                    className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'signup' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
-                  >
-                    Sign up
-                  </button>
-                </div>
-
-                <div className="mt-5 space-y-3">
-                  <button
-                    type="button"
-                    onClick={() => handleProviderLogin('Google')}
-                    className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-                      <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.31 2.99-7.35Z"/>
-                      <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.42l-3.23-2.5c-.9.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.12H3.06v2.58A10 10 0 0 0 12 22Z"/>
-                      <path fill="#FBBC05" d="A6.35 6.35 0 0 1 5.39 12c0-.98.17-1.93.5-2.8V6.62H3.06A10 10 0 0 0 2 12c0 1.6.38 3.12 1.06 4.38l2.83-2.18c-.33-.71-.5-1.42-.5-2.2Z"/>
-                      <path fill="#EA4335" d="M12 5.96c1.47 0 2.79.51 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.62l3.33 2.58C7.18 7.72 9.39 5.96 12 5.96Z"/>
-                    </svg>
-                    Continue with Google
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleProviderLogin('Apple')}
-                    className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5 fill-neutral-950" aria-hidden="true">
-                      <path d="M16.7 12.7c0-2.2 1.8-3.25 1.88-3.31a4.03 4.03 0 0 0-3.18-1.72c-1.35-.14-2.64.8-3.32.8-.69 0-1.73-.78-2.86-.75a4.2 4.2 0 0 0-3.54 2.16c-1.51 2.61-.39 6.47 1.08 8.59.72 1.04 1.57 2.2 2.69 2.16 1.08-.04 1.49-.7 2.8-.7 1.3 0 1.67.7 2.81.68 1.16-.02 1.89-1.06 2.6-2.11a8.73 8.73 0 0 0 1.18-2.41 3.78 3.78 0 0 1-2.14-3.39ZM14.43 6.1A3.86 3.86 0 0 0 15.31 3a3.94 3.94 0 0 0-2.56 1.16 3.7 3.7 0 0 0-.91 2.88 3.27 3.27 0 0 0 2.59-.94Z"/>
-                    </svg>
-                    Continue with Apple
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhoneFlow(true);
-                      setPhoneStep('phone');
-                      setPhoneError('');
-                    }}
-                    className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
-                  >
-                    <span className="text-lg" aria-hidden="true">📱</span>
-                    Continue with phone
-                  </button>
-                </div>
-
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-neutral-200" />
-                  <span className="text-xs font-medium text-neutral-400">or</span>
-                  <div className="h-px flex-1 bg-neutral-200" />
-                </div>
-
-                {mode === 'signup' && (
-                  <div className="mb-3">
-                    <label className="mb-1.5 block text-sm font-bold text-neutral-800">Full name</label>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-bold text-neutral-800">
+                      {email.trim().toLowerCase() === 'admin' ? 'Admin password' : 'Password'}
+                    </label>
                     <input
-                      type="text"
+                      type="password"
                       required
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder="Your name"
+                      autoFocus
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={email.trim().toLowerCase() === 'admin' ? 'Enter admin password' : 'Enter your password'}
                       className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
                     />
                   </div>
-                )}
+                </>
+              )}
 
-                <form onSubmit={handleSubmit} className="space-y-3">
-                  {mode === 'login' && loginStep === 'identity' && (
-                    <div>
-                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Email address or Admin</label>
-                      <input
-                        type="text"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        placeholder="name@example.com or Admin"
-                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                      />
-                    </div>
-                  )}
+              {mode === 'signup' && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Create a password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+              )}
 
-                  {mode === 'login' && loginStep === 'password' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLoginStep('identity');
-                          setPassword('');
-                          setLoginError('');
-                        }}
-                        className="text-sm font-bold text-neutral-500 hover:text-black"
-                      >
-                        ← Change account
-                      </button>
-                      <div>
-                        <label className="mb-1.5 block text-sm font-bold text-neutral-800">
-                          {email.trim().toLowerCase() === 'admin' ? 'Admin password' : 'Password'}
-                        </label>
-                        <input
-                          type="password"
-                          required
-                          autoFocus
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          placeholder={email.trim().toLowerCase() === 'admin' ? 'Enter admin password' : 'Enter your password'}
-                          className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                        />
-                      </div>
-                    </>
-                  )}
+              {mode === 'signup' && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Confirm password</label>
+                  <input
+                    type="password"
+                    required
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Confirm your password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+              )}
 
-                  {mode === 'signup' && (
-                    <div>
-                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Password</label>
-                      <input
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Create a password"
-                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                      />
-                    </div>
-                  )}
+              {loginError && <p className="text-sm text-red-500">{loginError}</p>}
 
-                  {mode === 'signup' && (
-                    <div>
-                      <label className="mb-1.5 block text-sm font-bold text-neutral-800">Confirm password</label>
-                      <input
-                        type="password"
-                        required
-                        value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
-                        placeholder="Confirm your password"
-                        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
-                      />
-                    </div>
-                  )}
+              <button type="submit" className="w-full rounded-xl bg-neutral-950 py-3.5 text-sm font-bold text-white transition hover:bg-neutral-800">
+                {mode === 'login' ? 'Continue' : 'Create account'}
+              </button>
+            </form>
 
-                  {loginError && <p className="text-sm text-red-500">{loginError}</p>}
-
-                  <button type="submit" className="w-full rounded-xl bg-neutral-950 py-3.5 text-sm font-bold text-white transition hover:bg-neutral-800">
-                    {mode === 'login' ? 'Continue' : 'Create account'}
-                  </button>
-                </form>
-
-                <p className="mt-6 text-center text-xs leading-5 text-neutral-400">
-                  By continuing, you agree to Interlude.’s Terms and Privacy Policy.
-                </p>
-              </>
-            )}
+            <p className="mt-6 text-center text-xs leading-5 text-neutral-400">
+              By continuing, you agree to Interlude.’s Terms and Privacy Policy.
+            </p>
           </>
         )}
       </div>
