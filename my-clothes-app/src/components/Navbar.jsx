@@ -9,13 +9,11 @@ export const Navbar = ({
   isAdminPage,
   isAdminLoggedIn,
   onAdminLogout,
-  onLogout,
   currentUser,
   onResetHome,
   onOpenAdmin,
 }) => {
   const showLogout = isAdminPage || Boolean(currentUser);
-  const handleLogoutClick = isAdminPage ? onAdminLogout : onLogout;
 
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">
@@ -83,10 +81,10 @@ export const Navbar = ({
             )}
           </button>
 
-          {/* Logout replaces Login once signed in; admin pages never show Login */}
+          {/* Logout replaces Login once signed in; on the store it opens the account popup to confirm */}
           {(!isAdminPage || isAdminLoggedIn) && (
             <button
-              onClick={showLogout ? handleLogoutClick : onOpenLogin}
+              onClick={isAdminPage ? onAdminLogout : onOpenLogin}
               className="border border-black px-4 py-1.5 rounded-full hover:bg-black hover:text-white transition cursor-pointer"
             >
               {showLogout ? 'Logout' : 'Login'}

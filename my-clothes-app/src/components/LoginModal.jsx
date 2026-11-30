@@ -4,7 +4,9 @@ import { useState } from 'react';
 export const LoginModal = ({
   isOpen,
   onClose,
+  currentUser,
   onLogin,
+  onLogout,
   onAdminLogin,
 }) => {
   const [mode, setMode] = useState('login');
@@ -202,13 +204,29 @@ export const LoginModal = ({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close login"
+          aria-label={currentUser ? 'Close account' : 'Close login'}
           className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-xl text-neutral-500 hover:bg-neutral-100 hover:text-black"
         >
           ×
         </button>
 
-        {phoneFlow ? (
+        {currentUser ? (
+          <div className="py-10 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-neutral-950 text-2xl font-black text-white">
+              {currentUser.name?.[0]?.toUpperCase() || 'I'}
+            </div>
+            <p className="text-sm text-neutral-500">Signed in as</p>
+            <h2 className="mt-1 text-2xl font-black text-neutral-900">{currentUser.name}</h2>
+            <p className="mt-1 text-sm text-neutral-500">{currentUser.email !== 'N/A' ? currentUser.email : currentUser.phone}</p>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="mt-8 w-full cursor-pointer rounded-xl bg-neutral-950 py-3.5 text-sm font-bold text-white transition hover:bg-neutral-800"
+            >
+              Logout
+            </button>
+          </div>
+        ) : phoneFlow ? (
           <div>
             <button
               type="button"
