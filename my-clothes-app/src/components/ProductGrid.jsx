@@ -1,5 +1,5 @@
 // src/components/ProductGrid.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
   const [selectedProduct, setSelectedProduct] = useState(null);

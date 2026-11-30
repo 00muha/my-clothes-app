@@ -1,7 +1,7 @@
 // src/components/CartDrawer.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 
-const CartDrawer = ({ isOpen, onClose, cart, onRemoveItem, onClearCart }) => {
+const CartDrawer = ({ isOpen, onClose, cart, onRemoveItem, onClearCart, onCheckout }) => {
   const [paymentMethod, setPaymentMethod] = useState('mpesa');
   const [mpesaPhone, setMpesaPhone] = useState('');
   const [cardNumber, setCardNumber] = useState('');
@@ -16,6 +16,8 @@ const CartDrawer = ({ isOpen, onClose, cart, onRemoveItem, onClearCart }) => {
   const handleCheckout = (e) => {
     e.preventDefault();
     if (cart.length === 0) return;
+
+    if (onCheckout) onCheckout(cart, paymentMethod, mpesaPhone);
 
     if (paymentMethod === 'mpesa') {
       setOrderSuccess(

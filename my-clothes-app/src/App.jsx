@@ -1,5 +1,5 @@
 // src/App.jsx
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { initialProducts } from './data/products';
 
 // Named Exports (2)
@@ -9,12 +9,15 @@ import { LoginModal } from './components/LoginModal';
 // Default Exports (2 + App = 3)
 import ProductGrid from './components/ProductGrid';
 import CartDrawer from './components/CartDrawer';
+import AdminDashboard from './components/AdminDashboard';
 
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isAdminView, setIsAdminView] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(() => window.location.hash === '#admin');
 
   // Member database saved in browser localStorage
   const [membersDatabase, setMembersDatabase] = useState(() => {
@@ -26,6 +29,12 @@ function App() {
   useEffect(() => {
     localStorage.setItem('interlude_members', JSON.stringify(membersDatabase));
   }, [membersDatabase]);
+
+  useEffect(() => {
+    const handleHash = () => setIsAdminOpen(window.location.hash === '#admin');
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, []);
 
   // Filter items when user types: hoodies, pants, jeans, jorts, shirts
   const filteredProducts = initialProducts.filter((item) => {
@@ -69,6 +78,25 @@ function App() {
     setCurrentUser(null);
   };
 
+  const handleCheckout = (cart, paymentMethod, phone = '') => {
+    const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const savedOrders = JSON.parse(localStorage.getItem('interlude_orders') || '[]');
+    const order = {
+      id: `WEB-${Date.now()}`,
+      customer: 'Website customer',
+      phone,
+      channel: 'Website',
+      items: cart,
+      total,
+      paymentStatus: paymentMethod === 'mpesa' ? 'Pending' : 'Confirmed',
+      dispatchStatus: 'Processing',
+      refundStatus: 'None',
+      returnStatus: 'None',
+      createdAt: new Date().toISOString(),
+    };
+    localStorage.setItem('interlude_orders', JSON.stringify([order, ...savedOrders]));
+  };
+
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -81,13 +109,27 @@ function App() {
         onOpenLogin={() => setIsLoginOpen(true)}
         currentUser={currentUser}
         onResetHome={() => setSearchQuery('')}
+        onOpenAdmin={() => {
+          setIsAdminView(true);
+          window.location.hash = 'admin';
+        }}
       />
 
-      <ProductGrid
-        products={filteredProducts}
-        searchQuery={searchQuery}
-        onAddToCart={handleAddToCart}
-      />
+      {isAdminView || isAdminOpen ? (
+        <AdminDashboard
+          products={initialProducts}
+          onExit={() => {
+            setIsAdminView(false);
+            window.location.hash = '';
+          }}
+        />
+      ) : (
+        <ProductGrid
+          products={filteredProducts}
+          searchQuery={searchQuery}
+          onAddToCart={handleAddToCart}
+        />
+      )}
 
       <CartDrawer
         isOpen={isCartOpen}
@@ -95,6 +137,7 @@ function App() {
         cart={cart}
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
+        onCheckout={handleCheckout}
       />
 
       <LoginModal

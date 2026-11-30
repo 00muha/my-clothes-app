@@ -1,5 +1,4 @@
 // src/components/Navbar.jsx
-import React from 'react';
 
 export const Navbar = ({
   searchQuery,
@@ -9,6 +8,7 @@ export const Navbar = ({
   onOpenLogin,
   currentUser,
   onResetHome,
+  onOpenAdmin,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">
@@ -82,6 +82,16 @@ export const Navbar = ({
           >
             {currentUser ? `Member: ${currentUser.name}` : 'Login'}
           </button>
+
+          {/* Admin Entry - Only visible to admin users */}
+          {currentUser?.isAdmin && (
+            <button
+              onClick={onOpenAdmin}
+              className="border border-neutral-300 px-3 py-1.5 rounded-full hover:border-black hover:text-black cursor-pointer"
+            >
+              Admin
+            </button>
+          )}
         </nav>
       </div>
     </header>

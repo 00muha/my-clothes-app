@@ -1,5 +1,5 @@
 // src/components/LoginModal.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 export const LoginModal = ({
   isOpen,
