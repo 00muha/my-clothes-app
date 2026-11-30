@@ -13,6 +13,11 @@ export const LoginModal = ({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [phoneFlow, setPhoneFlow] = useState(false);
+  const [phoneStep, setPhoneStep] = useState('phone');
+  const [phoneError, setPhoneError] = useState('');
 
   if (!isOpen) return null;
 
@@ -22,6 +27,11 @@ export const LoginModal = ({
     setEmail('');
     setPhone('');
     setPassword('');
+    setConfirmPassword('');
+    setOtp('');
+    setPhoneFlow(false);
+    setPhoneStep('phone');
+    setPhoneError('');
   };
 
   const handleSubmit = (event) => {
@@ -40,11 +50,55 @@ export const LoginModal = ({
 
   const handlePhoneContinue = (event) => {
     event.preventDefault();
-    if (!phone.trim()) return;
+    if (!phone.trim()) {
+      setPhoneError('Enter your phone number');
+      return;
+    }
+
+    if (mode === 'login') {
+      completeSignIn({
+        name: 'Phone Member',
+        email: 'N/A',
+        phone: phone.trim(),
+        provider: 'Phone',
+        joinedAt: new Date().toLocaleString(),
+      });
+      return;
+    }
+
+    setPhoneFlow(true);
+    setPhoneStep('otp');
+    setPhoneError('');
+  };
+
+  const handleOtpVerify = (event) => {
+    event.preventDefault();
+
+    if (otp !== '123456') {
+      setPhoneError('Incorrect verification code');
+      return;
+    }
+
+    setPhoneStep('password');
+    setPhoneError('');
+  };
+
+  const handlePhonePasswordCreate = (event) => {
+    event.preventDefault();
+
+    if (password.length < 6) {
+      setPhoneError('Password must be at least 6 characters');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setPhoneError('Passwords do not match');
+      return;
+    }
 
     completeSignIn({
-      name: 'Phone Member',
-      email: 'N/A',
+      name: name.trim() || 'Phone Member',
+      email: email.trim() || 'N/A',
       phone: phone.trim(),
       provider: 'Phone',
       joinedAt: new Date().toLocaleString(),
@@ -105,14 +159,24 @@ export const LoginModal = ({
             <div className="mt-6 grid grid-cols-2 rounded-xl border border-neutral-200 p-1">
               <button
                 type="button"
-                onClick={() => setMode('login')}
+                onClick={() => {
+                  setMode('login');
+                  setPhoneFlow(false);
+                  setPhoneStep('phone');
+                  setPhoneError('');
+                }}
                 className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'login' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
               >
                 Log in
               </button>
               <button
                 type="button"
-                onClick={() => setMode('signup')}
+                onClick={() => {
+                  setMode('signup');
+                  setPhoneFlow(false);
+                  setPhoneStep('phone');
+                  setPhoneError('');
+                }}
                 className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'signup' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
               >
                 Sign up
@@ -143,6 +207,19 @@ export const LoginModal = ({
                   <path d="M16.7 12.7c0-2.2 1.8-3.25 1.88-3.31a4.03 4.03 0 0 0-3.18-1.72c-1.35-.14-2.64.8-3.32.8-.69 0-1.73-.78-2.86-.75a4.2 4.2 0 0 0-3.54 2.16c-1.51 2.61-.39 6.47 1.08 8.59.72 1.04 1.57 2.2 2.69 2.16 1.08-.04 1.49-.7 2.8-.7 1.3 0 1.67.7 2.81.68 1.16-.02 1.89-1.06 2.6-2.11a8.73 8.73 0 0 0 1.18-2.41 3.78 3.78 0 0 1-2.14-3.39ZM14.43 6.1A3.86 3.86 0 0 0 15.31 3a3.94 3.94 0 0 0-2.56 1.16 3.7 3.7 0 0 0-.91 2.88 3.27 3.27 0 0 0 2.59-.94Z"/>
                 </svg>
                 Continue with Apple
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneFlow(true);
+                  setPhoneStep('phone');
+                  setPhoneError('');
+                }}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+              >
+                <span className="text-lg" aria-hidden="true">📱</span>
+                Continue with phone
               </button>
             </div>
 
@@ -198,22 +275,94 @@ export const LoginModal = ({
               </button>
             </form>
 
-            <form onSubmit={handlePhoneContinue} className="mt-4">
-              <label className="mb-1.5 block text-sm font-bold text-neutral-800">Phone number</label>
-              <div className="flex gap-2">
-                <div className="flex w-24 items-center justify-center rounded-xl border border-neutral-300 text-sm font-bold">🇰🇪 +254</div>
+            {phoneFlow && mode === 'login' && (
+              <form onSubmit={handlePhoneContinue} className="mt-4 rounded-2xl border border-neutral-200 p-4">
+                <label className="mb-1.5 block text-sm font-bold text-neutral-800">Phone number</label>
+                <div className="flex gap-2">
+                  <div className="flex w-24 items-center justify-center rounded-xl border border-neutral-300 text-sm font-bold">🇰🇪 +254</div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="712 345 678"
+                    className="min-w-0 flex-1 rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+                {phoneError && <p className="mt-2 text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="mt-3 w-full rounded-xl bg-neutral-950 py-3 text-sm font-bold text-white">
+                  Continue
+                </button>
+              </form>
+            )}
+
+            {phoneFlow && mode === 'signup' && phoneStep === 'phone' && (
+              <form onSubmit={handlePhoneContinue} className="mt-4 rounded-2xl border border-neutral-200 p-4">
+                <label className="mb-1.5 block text-sm font-bold text-neutral-800">Phone number</label>
+                <div className="flex gap-2">
+                  <div className="flex w-24 items-center justify-center rounded-xl border border-neutral-300 text-sm font-bold">🇰🇪 +254</div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="712 345 678"
+                    className="min-w-0 flex-1 rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+                {phoneError && <p className="mt-2 text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="mt-3 w-full rounded-xl bg-neutral-950 py-3 text-sm font-bold text-white">
+                  Send verification code
+                </button>
+              </form>
+            )}
+
+            {phoneFlow && mode === 'signup' && phoneStep === 'otp' && (
+              <form onSubmit={handleOtpVerify} className="mt-4 rounded-2xl border border-neutral-200 p-4">
+                <p className="text-sm text-neutral-500">Enter the 6-digit code sent to +254 {phone}</p>
+                <label className="mb-1.5 mt-3 block text-sm font-bold text-neutral-800">Verification code</label>
                 <input
-                  type="tel"
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="712 345 678"
-                  className="min-w-0 flex-1 rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="000000"
+                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-center text-lg tracking-[0.5em] outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
                 />
-              </div>
-              <button type="submit" className="mt-3 w-full rounded-xl border border-neutral-300 py-3 text-sm font-bold hover:border-neutral-950">
-                Continue with phone
-              </button>
-            </form>
+                {phoneError && <p className="mt-2 text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="mt-3 w-full rounded-xl bg-neutral-950 py-3 text-sm font-bold text-white">
+                  Verify code
+                </button>
+              </form>
+            )}
+
+            {phoneFlow && mode === 'signup' && phoneStep === 'password' && (
+              <form onSubmit={handlePhonePasswordCreate} className="mt-4 space-y-3 rounded-2xl border border-neutral-200 p-4">
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Create password</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Create a password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Confirm password</label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Confirm your password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+                {phoneError && <p className="text-sm text-red-500">{phoneError}</p>}
+                <button type="submit" className="w-full rounded-xl bg-neutral-950 py-3 text-sm font-bold text-white">
+                  Create account
+                </button>
+              </form>
+            )}
 
             <p className="mt-6 text-center text-xs leading-5 text-neutral-400">
               By continuing, you agree to Interlude.’s Terms and Privacy Policy.
