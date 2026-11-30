@@ -6,6 +6,7 @@ import hoodie3 from '../Images/hoodie3.jpeg';
 import hoodie4 from '../Images/hoodie4.jpeg';
 import hoodie5 from '../Images/hoodie5.jpeg';
 import jeans2 from '../Images/jeans2.jpeg';
+import jeans3 from '../Images/jeans3.jpeg';
 import jorts1 from '../Images/jorts1.jpeg';
 import jorts2 from '../Images/jorts2.jpeg';
 import pants1 from '../Images/pants1.jpeg';
@@ -37,4 +38,5 @@ export const initialProducts = [
   { id: 15, name: "Interlude Essential Item 15", category: "shirts", price: 2200, image: shirt4 },
   { id: 16, name: "Interlude Essential Item 16", category: "hoodies", price: 3500, image: hoodie5 },
   { id: 17, name: "Interlude Essential Item 17", category: "shirts", price: 2200, image: shirt5 },
+  { id: 18, name: "Interlude Essential Item 18", category: "jeans", price: 3800, image: jeans3 },
 ];
