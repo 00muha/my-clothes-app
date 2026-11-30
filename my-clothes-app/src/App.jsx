@@ -26,6 +26,14 @@ function App() {
   });
   const [currentUser, setCurrentUser] = useState(null);
 
+  const [productStock, setProductStock] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('interlude_stock') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
   useEffect(() => {
     localStorage.setItem('interlude_members', JSON.stringify(membersDatabase));
   }, [membersDatabase]);
@@ -36,8 +44,37 @@ function App() {
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
+  useEffect(() => {
+    const syncStock = () => {
+      try {
+        setProductStock(JSON.parse(localStorage.getItem('interlude_stock') || '{}'));
+      } catch {
+        setProductStock({});
+      }
+    };
+
+    window.addEventListener('interlude-stock-updated', syncStock);
+    window.addEventListener('storage', syncStock);
+    return () => {
+      window.removeEventListener('interlude-stock-updated', syncStock);
+      window.removeEventListener('storage', syncStock);
+    };
+  }, []);
+
+  const pricedProducts = initialProducts.map((item) => {
+    const stockValue = productStock[item.id];
+    const sellingPrice = stockValue && typeof stockValue === 'object'
+      ? Number(stockValue.selling || 0)
+      : 0;
+
+    return {
+      ...item,
+      price: sellingPrice > 0 ? sellingPrice : item.price,
+    };
+  });
+
   // Filter items when user types: hoodies, pants, jeans, jorts, shirts
-  const filteredProducts = initialProducts.filter((item) => {
+  const filteredProducts = pricedProducts.filter((item) => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (

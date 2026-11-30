@@ -124,13 +124,19 @@ export default function AdminDashboard({ products, onExit }) {
   };
 
   const updateProductStock = (productId, field, value) => {
-    setStock((current) => ({
-      ...current,
-      [productId]: {
-        ...getProductStock(productId),
-        [field]: value === '' ? '' : Math.max(0, Number(value)),
-      },
-    }));
+    setStock((current) => {
+      const nextStock = {
+        ...current,
+        [productId]: {
+          ...getProductStock(productId),
+          [field]: value === '' ? '' : Math.max(0, Number(value)),
+        },
+      };
+
+      localStorage.setItem('interlude_stock', JSON.stringify(nextStock));
+      window.dispatchEvent(new Event('interlude-stock-updated'));
+      return nextStock;
+    });
   };
 
   if (!authenticated) {
@@ -314,7 +320,7 @@ export default function AdminDashboard({ products, onExit }) {
                   <div className="mt-5 space-y-4">
                     {[['Orders', orders.length], ['Pending dispatch', orders.filter((order) => order.dispatchStatus !== 'Dispatched').length], ['Active channels', channels.filter((channel) => channel.enabled).length], ['Low stock items', products.filter((product) => {
                       const productStock = getProductStock(product.id);
-                      return productStock.medium + productStock.large <= 2;
+                      return Number(productStock.medium || 0) + Number(productStock.large || 0) <= 2;
                     }).length]].map(([label, value]) => (
                       <div key={label} className="flex justify-between border-b border-neutral-100 pb-3"><span className="text-sm text-neutral-500">{label}</span><strong>{value}</strong></div>
                     ))}
