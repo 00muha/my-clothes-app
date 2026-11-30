@@ -6,7 +6,6 @@ export const Navbar = ({
   cartCount,
   onOpenCart,
   onOpenLogin,
-  onLogout,
   currentUser,
   onResetHome,
   onOpenAdmin,
@@ -78,10 +77,10 @@ export const Navbar = ({
           </button>
 
           <button
-            onClick={currentUser ? onLogout : onOpenLogin}
+            onClick={onOpenLogin}
             className="border border-black px-4 py-1.5 rounded-full hover:bg-black hover:text-white transition cursor-pointer"
           >
-            {currentUser ? 'Logout' : 'Login'}
+            Login
           </button>
 
           {/* Admin Entry - Only visible to admin users */}

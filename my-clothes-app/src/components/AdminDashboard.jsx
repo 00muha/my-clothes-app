@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, BarChart3, Boxes, CircleDollarSign, ClipboardCheck, Menu,
-  ShoppingBag, Store,
+  ArrowLeft, BarChart3, Boxes, Menu, ShoppingBag, Store,
   LogOut, Plus, Search,
 } from 'lucide-react';
 
@@ -69,10 +68,6 @@ export default function AdminDashboard({ products, onExit }) {
 
   const refundedAmount = useMemo(() => orders
     .filter((order) => order.refundStatus === 'Refunded')
-    .reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
-
-  const pendingPayments = useMemo(() => orders
-    .filter((order) => order.paymentStatus !== 'Confirmed')
     .reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
 
   const netIncome = confirmedRevenue - confirmedCost - refundedAmount;
@@ -270,19 +265,10 @@ export default function AdminDashboard({ products, onExit }) {
 
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {[
-                  { label: 'Net income', value: fmt(netIncome), icon: CircleDollarSign, tone: 'bg-emerald-500' },
-                  { label: 'Confirmed sales', value: fmt(confirmedRevenue), icon: BarChart3, tone: 'bg-blue-500' },
-                  { label: 'Pending payment', value: fmt(pendingPayments), icon: ClipboardCheck, tone: 'bg-amber-500' },
-                  { label: 'Refunded', value: fmt(refundedAmount), icon: Menu, tone: 'bg-red-500' },
-                ].map(({ label, value, icon: Icon, tone }) => (
-                  <article key={label} className="rounded-2xl border border-neutral-200 bg-white p-5">
-                    <div className={`mb-5 flex h-10 w-10 items-center justify-center rounded-xl text-white ${tone}`}><Icon size={19} /></div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">{label}</p>
-                    <p className="mt-1 text-2xl font-black">{value}</p>
-                  </article>
-                ))}
+              <section className="rounded-2xl border border-neutral-200 bg-white p-6">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-400">Net profit</p>
+                <p className={`mt-2 text-4xl font-black ${netIncome >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(netIncome)}</p>
+                <p className="mt-2 text-sm text-neutral-500">Confirmed sales minus cost and refunded amounts.</p>
               </section>
 
               <section className="grid gap-6 lg:grid-cols-3">
@@ -294,23 +280,15 @@ export default function AdminDashboard({ products, onExit }) {
                     </div>
                     <p className="text-sm font-black text-emerald-600">{fmt(netIncome)}</p>
                   </div>
-                  <div className="grid h-52 grid-cols-4 items-end gap-4 rounded-xl border border-neutral-100 bg-neutral-50 px-5 pt-5">
-                    {[
-                      { label: 'Revenue', value: confirmedRevenue, color: 'bg-neutral-950' },
-                      { label: 'Cost', value: confirmedCost, color: 'bg-neutral-400' },
-                      { label: 'Refunded', value: refundedAmount, color: 'bg-red-500' },
-                      { label: 'Net profit', value: netIncome, color: 'bg-emerald-500' },
-                    ].map((bar) => {
-                      const maxValue = Math.max(confirmedRevenue, confirmedCost, refundedAmount, netIncome, 1);
-                      const height = Math.max(8, Math.round((Math.abs(bar.value) / maxValue) * 155));
-                      return (
-                        <div key={bar.label} className="flex h-full flex-col items-center justify-end pb-3">
-                          <span className="mb-2 text-[11px] font-black text-neutral-700">{fmt(bar.value)}</span>
-                          <div className={`w-full max-w-20 rounded-t-lg ${bar.color}`} style={{ height }} />
-                          <span className="mt-2 text-[11px] font-bold text-neutral-500">{bar.label}</span>
-                        </div>
-                      );
-                    })}
+                  <div className="flex h-52 items-end justify-center rounded-xl border border-neutral-100 bg-neutral-50 px-8 pb-5 pt-5">
+                    <div className="flex h-full w-full max-w-xs flex-col items-center justify-end">
+                      <span className={`mb-2 text-sm font-black ${netIncome >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(netIncome)}</span>
+                      <div
+                        className={`w-24 rounded-t-xl ${netIncome >= 0 ? 'bg-emerald-500' : 'bg-red-500'}`}
+                        style={{ height: netIncome === 0 ? 16 : Math.min(155, Math.max(16, Math.round(Math.log10(Math.abs(netIncome) + 1) * 45))) }}
+                      />
+                      <span className="mt-2 text-xs font-bold text-neutral-500">Net profit</span>
+                    </div>
                   </div>
                 </article>
               </section>
