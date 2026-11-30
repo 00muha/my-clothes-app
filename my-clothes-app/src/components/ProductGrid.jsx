@@ -15,21 +15,26 @@ const SoldWatermark = () => (
 
 const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
   const [openedProduct, setOpenedProduct] = useState(null);
-  const [selectedSize, setSelectedSize] = useState('Medium');
+  const [selectedSize, setSelectedSize] = useState(null);
 
   // Read the opened piece from the live list so stock changes show immediately
   const selectedProduct = openedProduct
     && (products.find((item) => item.id === openedProduct.id) || openedProduct);
   const sizeSoldOut = Boolean(selectedProduct?.soldOut?.[selectedSize]);
 
+  const getAddLabel = () => {
+    if (isFullySoldOut(selectedProduct)) return 'Sold out';
+    if (!selectedSize) return 'Select a size';
+    return sizeSoldOut ? `${selectedSize} — Sold out` : `Add to Cart — ${selectedSize}`;
+  };
+
   const handleOpenProduct = (item) => {
     setOpenedProduct(item);
-    // Start on a size that can still be bought
-    setSelectedSize(item.soldOut?.Medium && !item.soldOut?.Large ? 'Large' : 'Medium');
+    setSelectedSize(null); // The customer picks the size
   };
 
   const handleConfirmAdd = () => {
-    if (!selectedProduct || sizeSoldOut) return;
+    if (!selectedProduct || !selectedSize || sizeSoldOut) return;
     onAddToCart(selectedProduct, selectedSize);
     setOpenedProduct(null);
   };
@@ -172,10 +177,10 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
 
             <button
               onClick={handleConfirmAdd}
-              disabled={sizeSoldOut}
+              disabled={!selectedSize || sizeSoldOut}
               className="w-full bg-black text-white py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-neutral-800 transition cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-400"
             >
-              {sizeSoldOut ? `${selectedSize} — Sold out` : `Add to Cart — ${selectedSize}`}
+              {getAddLabel()}
             </button>
           </div>
         </div>
