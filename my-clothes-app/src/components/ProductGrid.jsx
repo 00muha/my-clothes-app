@@ -1,19 +1,37 @@
 // src/components/ProductGrid.jsx
 import { useState } from 'react';
+import { isFullySoldOut } from '../data/stock';
+
+const SoldWatermark = () => (
+  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden bg-white/50 @container">
+    <span
+      className="select-none text-[30cqw] leading-none font-black tracking-tight text-red-600/75 -rotate-12"
+      style={{ fontFamily: "'Arial Black', Impact, sans-serif" }}
+    >
+      SOLD
+    </span>
+  </div>
+);
 
 const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
-  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [openedProduct, setOpenedProduct] = useState(null);
   const [selectedSize, setSelectedSize] = useState('Medium');
 
+  // Read the opened piece from the live list so stock changes show immediately
+  const selectedProduct = openedProduct
+    && (products.find((item) => item.id === openedProduct.id) || openedProduct);
+  const sizeSoldOut = Boolean(selectedProduct?.soldOut?.[selectedSize]);
+
   const handleOpenProduct = (item) => {
-    setSelectedProduct(item);
-    setSelectedSize('Medium'); // Default selection
+    setOpenedProduct(item);
+    // Start on a size that can still be bought
+    setSelectedSize(item.soldOut?.Medium && !item.soldOut?.Large ? 'Large' : 'Medium');
   };
 
   const handleConfirmAdd = () => {
-    if (!selectedProduct) return;
+    if (!selectedProduct || sizeSoldOut) return;
     onAddToCart(selectedProduct, selectedSize);
-    setSelectedProduct(null);
+    setOpenedProduct(null);
   };
 
   return (
@@ -49,8 +67,9 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
             <div
               key={item.id}
               onClick={() => handleOpenProduct(item)}
-              className="group cursor-pointer bg-white border border-neutral-200 rounded-xl overflow-hidden hover:border-black hover:shadow-md transition flex flex-col"
+              className="group relative cursor-pointer bg-white border border-neutral-200 rounded-xl overflow-hidden hover:border-black hover:shadow-md transition flex flex-col"
             >
+              {isFullySoldOut(item) && <SoldWatermark />}
               <div className="aspect-[3/4] bg-neutral-100 relative overflow-hidden group-hover:bg-neutral-200/70 transition">
                 {item.image ? (
                   <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
@@ -63,7 +82,7 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
                   </div>
                 )}
                 <span className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs bg-white/90 text-neutral-800 px-3 py-1 rounded-full font-medium shadow-sm">
-                  Click to select size
+                  {isFullySoldOut(item) ? 'Sold out' : 'Click to select size'}
                 </span>
               </div>
 
@@ -90,7 +109,8 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
       {/* Modal for Choosing Medium or Large */}
       {selectedProduct && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="relative overflow-hidden bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            {isFullySoldOut(selectedProduct) && <SoldWatermark />}
             <div className="flex justify-between items-start">
               <div>
                 <span className="text-xs uppercase font-bold tracking-widest text-neutral-400">
@@ -104,8 +124,9 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
                 </p>
               </div>
               <button
-                onClick={() => setSelectedProduct(null)}
-                className="text-neutral-400 hover:text-black text-lg font-bold"
+                onClick={() => setOpenedProduct(null)}
+                aria-label="Close"
+                className="relative z-20 text-neutral-400 hover:text-black text-lg font-bold"
               >
                 ✕
               </button>
@@ -140,7 +161,10 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
                         : 'bg-white text-neutral-800 border-neutral-300 hover:border-black'
                     }`}
                   >
-                    {size}
+                    <span className={selectedProduct.soldOut?.[size] ? 'line-through opacity-60' : ''}>{size}</span>
+                    {selectedProduct.soldOut?.[size] && (
+                      <span className="block text-xs font-bold text-red-500">Sold out</span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -148,9 +172,10 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
 
             <button
               onClick={handleConfirmAdd}
-              className="w-full bg-black text-white py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-neutral-800 transition cursor-pointer"
+              disabled={sizeSoldOut}
+              className="w-full bg-black text-white py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-neutral-800 transition cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-400"
             >
-              Add to Cart — {selectedSize}
+              {sizeSoldOut ? `${selectedSize} — Sold out` : `Add to Cart — ${selectedSize}`}
             </button>
           </div>
         </div>

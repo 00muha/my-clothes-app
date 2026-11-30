@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, BarChart3, Boxes, Menu, ShoppingBag, Store,
-  Plus, Search,
+  Plus, Receipt, Search, Trash2,
 } from 'lucide-react';
 
 const ADMIN_PIN = '0000';
@@ -15,6 +15,10 @@ const initialSalesChannels = [
   { name: 'WhatsApp', enabled: true },
   { name: 'Walk-in', enabled: true },
 ];
+
+const emptySaleForm = () => ({
+  customer: '', channel: 'Instagram', productId: '', size: 'Medium', quantity: '1', amount: '', payment: 'Confirmed', date: new Date().toISOString().slice(0, 10),
+});
 
 function loadJson(key, fallback) {
   try {
@@ -36,9 +40,9 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
   const [channels, setChannels] = useState(() => loadJson('interlude_sales_channels', initialSalesChannels));
   const [manualSales, setManualSales] = useState(() => loadJson('interlude_manual_sales', []));
 
-  const [manualForm, setManualForm] = useState({
-    customer: '', channel: 'Instagram', amount: '', payment: 'Confirmed', items: '', date: new Date().toISOString().slice(0, 10),
-  });
+  const [manualForm, setManualForm] = useState(emptySaleForm);
+  const [saleError, setSaleError] = useState('');
+  const [saleMessage, setSaleMessage] = useState('');
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -57,13 +61,28 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
     return orderRevenue + manualRevenue;
   }, [orders, manualSales]);
 
-  const confirmedCost = useMemo(() => orders
+  // Cost price is for one piece, so every cost is cost price x pieces sold.
+  const unitCostOf = (productId) => {
+    const value = stock[productId];
+    return value && typeof value === 'object' ? Number(value.cost || 0) : 0;
+  };
+
+  // Use the cost saved with the sale; if none was set then, use today's cost price.
+  const saleCost = (sale) => (sale.productId
+    ? (Number(sale.unitCost) || unitCostOf(sale.productId)) * Number(sale.quantity || 1)
+    : 0);
+
+  const saleProfit = (sale) => Number(sale.amount || 0) - saleCost(sale);
+
+  const orderCost = orders
     .filter((order) => order.paymentStatus === 'Confirmed')
-    .reduce((sum, order) => sum + (order.items || []).reduce((itemSum, item) => {
-      const value = stock[item.id];
-      const cost = value && typeof value === 'object' ? Number(value.cost || 0) : 0;
-      return itemSum + cost * Number(item.quantity || 1);
-    }, 0), 0), [orders, stock]);
+    .reduce((sum, order) => sum + (order.items || []).reduce(
+      (itemSum, item) => itemSum + unitCostOf(item.id) * Number(item.quantity || 1), 0,
+    ), 0);
+
+  const confirmedSales = manualSales.filter((sale) => sale.payment === 'Confirmed');
+  const manualCost = confirmedSales.reduce((sum, sale) => sum + saleCost(sale), 0);
+  const confirmedCost = orderCost + manualCost;
 
   const refundedAmount = useMemo(() => orders
     .filter((order) => order.refundStatus === 'Refunded')
@@ -83,18 +102,6 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
     } else {
       setPinError('Incorrect admin PIN');
     }
-  };
-
-  const addManualSale = (event) => {
-    event.preventDefault();
-    if (!manualForm.customer || !manualForm.amount) return;
-    setManualSales((current) => [{
-      id: `MS-${Date.now()}`,
-      ...manualForm,
-      amount: Number(manualForm.amount),
-      createdAt: new Date().toISOString(),
-    }, ...current]);
-    setManualForm({ customer: '', channel: 'Instagram', amount: '', payment: 'Confirmed', items: '', date: new Date().toISOString().slice(0, 10) });
   };
 
   const filteredOrders = orders.filter((order) => {
@@ -121,20 +128,104 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
     };
   };
 
-  const updateProductStock = (productId, field, value) => {
-    setStock((current) => {
-      const nextStock = {
-        ...current,
-        [productId]: {
-          ...getProductStock(productId),
-          [field]: value === '' ? '' : Math.max(0, Number(value)),
-        },
-      };
+  const saveStock = (nextStock) => {
+    setStock(nextStock);
+    localStorage.setItem('interlude_stock', JSON.stringify(nextStock));
+    window.dispatchEvent(new Event('interlude-stock-updated'));
+  };
 
-      localStorage.setItem('interlude_stock', JSON.stringify(nextStock));
-      window.dispatchEvent(new Event('interlude-stock-updated'));
-      return nextStock;
+  const updateProductStock = (productId, field, value) => saveStock({
+    ...stock,
+    [productId]: {
+      ...getProductStock(productId),
+      [field]: value === '' ? '' : Math.max(0, Number(value)),
+    },
+  });
+
+  const changeSaleForm = (changes) => {
+    setSaleError('');
+    setSaleMessage('');
+    setManualForm((current) => {
+      const next = { ...current, ...changes };
+      // Suggest the total from the price of one piece; it can still be edited.
+      if ('productId' in changes || 'quantity' in changes) {
+        const product = products.find((item) => String(item.id) === next.productId);
+        const unitPrice = product
+          ? Number(getProductStock(product.id).selling || 0) || product.price
+          : 0;
+        next.amount = product && Number(next.quantity) > 0
+          ? String(unitPrice * Number(next.quantity))
+          : '';
+      }
+      return next;
     });
+  };
+
+  const addManualSale = (event) => {
+    event.preventDefault();
+    const product = products.find((item) => String(item.id) === manualForm.productId);
+    const quantity = Number(manualForm.quantity);
+    if (!manualForm.customer.trim() || !product || manualForm.amount === '') return;
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setSaleError('Quantity must be 1 or more.');
+      return;
+    }
+
+    const sizeKey = manualForm.size.toLowerCase();
+    const productStock = getProductStock(product.id);
+    const available = Number(productStock[sizeKey] || 0);
+
+    if (quantity > available) {
+      setSaleError(available === 0
+        ? `${product.name} has no ${manualForm.size} in stock. Update it in Stock first.`
+        : `Only ${available} ${manualForm.size} left for ${product.name}.`);
+      return;
+    }
+
+    saveStock({
+      ...stock,
+      [product.id]: { ...productStock, [sizeKey]: available - quantity },
+    });
+    setManualSales((current) => [{
+      id: `MS-${Date.now()}`,
+      ...manualForm,
+      customer: manualForm.customer.trim(),
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+      quantity,
+      unitCost: Number(productStock.cost || 0),
+      amount: Number(manualForm.amount),
+      createdAt: new Date().toISOString(),
+    }, ...current]);
+    setManualForm({ ...emptySaleForm(), channel: manualForm.channel });
+    setSaleError('');
+    setSaleMessage(`Sale added. ${product.name} ${manualForm.size}: ${available - quantity} left.`);
+  };
+
+  const updateSalePayment = (id, payment) => {
+    setManualSales((current) => current.map((sale) => (sale.id === id ? { ...sale, payment } : sale)));
+  };
+
+  const removeSale = (sale) => {
+    const question = sale.productId
+      ? 'Remove this sale and put the pieces back in stock?'
+      : 'Remove this sale?';
+    if (!window.confirm(question)) return;
+
+    if (sale.productId) {
+      const sizeKey = sale.size.toLowerCase();
+      const productStock = getProductStock(sale.productId);
+      saveStock({
+        ...stock,
+        [sale.productId]: {
+          ...productStock,
+          [sizeKey]: Number(productStock[sizeKey] || 0) + Number(sale.quantity || 1),
+        },
+      });
+    }
+    setManualSales((current) => current.filter((item) => item.id !== sale.id));
   };
 
   if (!authenticated) {
@@ -173,6 +264,7 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
     { id: 'returns', label: 'Returns', icon: Menu },
     { id: 'channels', label: 'Sales channels', icon: Store },
     { id: 'manual', label: 'Manual sales', icon: Plus },
+    { id: 'sales', label: 'Sales', icon: Receipt },
   ];
 
   return (
@@ -207,6 +299,8 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
                 key={id}
                 onClick={() => {
                   setActiveTab(id);
+                  setSaleMessage('');
+                  setSaleError('');
                   setSidebarOpen(false);
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition ${activeTab === id ? 'bg-white text-black' : 'text-neutral-400 hover:bg-white/5 hover:text-white'}`}
@@ -384,7 +478,7 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
 
                     <div className="mt-3 grid grid-cols-2 gap-3">
                       <label className="text-xs font-bold text-neutral-500">
-                        Cost price
+                        Cost price (1 piece)
                         <input
                           type="number"
                           min="0"
@@ -395,7 +489,7 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
                         />
                       </label>
                       <label className="text-xs font-bold text-neutral-500">
-                        Selling price
+                        Selling price (1 piece)
                         <input
                           type="number"
                           min="0"
@@ -468,40 +562,102 @@ export default function AdminDashboard({ products, authenticated, onAuthenticate
           )}
 
           {activeTab === 'manual' && (
-            <section className="grid gap-6 lg:grid-cols-[380px_1fr]">
-              <form onSubmit={addManualSale} className="h-fit rounded-2xl border border-neutral-200 bg-white p-5">
-                <h2 className="mb-5 font-black">Add sale</h2>
-                <div className="space-y-3">
-                  <input required placeholder="Customer name" value={manualForm.customer} onChange={(event) => setManualForm({ ...manualForm, customer: event.target.value })} className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm" />
-                  <select value={manualForm.channel} onChange={(event) => setManualForm({ ...manualForm, channel: event.target.value })} className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm">
+            <form onSubmit={addManualSale} className="mx-auto max-w-md rounded-2xl border border-neutral-200 bg-white p-5">
+              <h2 className="mb-5 font-black">Add sale</h2>
+              <div className="space-y-3 text-left">
+                <label className="block text-xs font-bold text-neutral-500">Customer name
+                  <input required value={manualForm.customer} onChange={(event) => changeSaleForm({ customer: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
+                </label>
+                <label className="block text-xs font-bold text-neutral-500">Item sold
+                  <select required value={manualForm.productId} onChange={(event) => changeSaleForm({ productId: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
+                    <option value="">Choose an item</option>
+                    {products.map((product) => {
+                      const productStock = getProductStock(product.id);
+                      return (
+                        <option key={product.id} value={product.id}>
+                          {`${product.name} (${product.category}): M ${productStock.medium || 0}, L ${productStock.large || 0}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-xs font-bold text-neutral-500">Size
+                    <select value={manualForm.size} onChange={(event) => changeSaleForm({ size: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
+                      <option>Medium</option><option>Large</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold text-neutral-500">Quantity
+                    <input required type="number" min="1" step="1" value={manualForm.quantity} onChange={(event) => changeSaleForm({ quantity: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
+                  </label>
+                </div>
+                <label className="block text-xs font-bold text-neutral-500">Total amount (KES)
+                  <input required type="number" min="0" step="any" value={manualForm.amount} onChange={(event) => changeSaleForm({ amount: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
+                </label>
+                <label className="block text-xs font-bold text-neutral-500">Channel
+                  <select value={manualForm.channel} onChange={(event) => changeSaleForm({ channel: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
                     {channels.filter((channel) => channel.enabled).map((channel) => <option key={channel.name}>{channel.name}</option>)}
                   </select>
-                  <input required type="number" min="0" placeholder="Amount (KES)" value={manualForm.amount} onChange={(event) => setManualForm({ ...manualForm, amount: event.target.value })} className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm" />
-                  <input placeholder="Items sold" value={manualForm.items} onChange={(event) => setManualForm({ ...manualForm, items: event.target.value })} className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm" />
-                  <input type="date" value={manualForm.date} onChange={(event) => setManualForm({ ...manualForm, date: event.target.value })} className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm" />
-                  <select value={manualForm.payment} onChange={(event) => setManualForm({ ...manualForm, payment: event.target.value })} className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm">
+                </label>
+                <label className="block text-xs font-bold text-neutral-500">Date
+                  <input type="date" value={manualForm.date} onChange={(event) => changeSaleForm({ date: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900" />
+                </label>
+                <label className="block text-xs font-bold text-neutral-500">Payment
+                  <select value={manualForm.payment} onChange={(event) => changeSaleForm({ payment: event.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900">
                     <option>Confirmed</option><option>Pending</option>
                   </select>
-                  <button type="submit" className="w-full rounded-xl bg-black py-3 text-sm font-black text-white">Add sale</button>
-                </div>
-              </form>
+                </label>
+                {saleError && <p role="alert" className="text-sm font-bold text-red-600">{saleError}</p>}
+                {saleMessage && (
+                  <p role="status" className="text-sm font-bold text-emerald-600">
+                    {saleMessage}{' '}
+                    <button type="button" onClick={() => { setSaleMessage(''); setActiveTab('sales'); }} className="underline">View sales</button>
+                  </p>
+                )}
+                <button type="submit" className="w-full rounded-xl bg-black py-3 text-sm font-black text-white">Add sale</button>
+              </div>
+            </form>
+          )}
 
-              <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-                <div className="grid grid-cols-[1.2fr_1fr_.8fr_.8fr] gap-4 border-b border-neutral-200 px-5 py-3 text-[11px] font-black uppercase tracking-wider text-neutral-400">
-                  <span>Customer</span><span>Channel</span><span>Amount</span><span>Status</span>
-                </div>
-                {manualSales.length === 0 ? (
-                  <div className="py-20 text-center text-sm text-neutral-400">No manual sales recorded.</div>
-                ) : manualSales.map((sale) => (
-                  <div key={sale.id} className="grid grid-cols-[1.2fr_1fr_.8fr_.8fr] items-center gap-4 border-b border-neutral-100 px-5 py-4 text-sm">
-                    <div><p className="font-bold">{sale.customer}</p><p className="text-xs text-neutral-500">{sale.date}</p></div>
-                    <p>{sale.channel}</p>
-                    <p className="font-black">{fmt(sale.amount)}</p>
-                    <p className={`text-xs font-bold ${sale.payment === 'Confirmed' ? 'text-emerald-600' : 'text-amber-600'}`}>{sale.payment}</p>
-                  </div>
+          {activeTab === 'sales' && (
+            <div className="space-y-5">
+              <section className="grid gap-4 sm:grid-cols-3">
+                {[
+                  ['Confirmed sales', confirmedSales.reduce((sum, sale) => sum + Number(sale.amount || 0), 0)],
+                  ['Cost of items sold', manualCost],
+                  ['Profit', confirmedSales.reduce((sum, sale) => sum + saleProfit(sale), 0)],
+                ].map(([label, value]) => (
+                  <article key={label} className="rounded-2xl border border-neutral-200 bg-white p-5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">{label}</p>
+                    <p className={`mt-1 text-2xl font-black ${label !== 'Profit' ? '' : value >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(value)}</p>
+                  </article>
                 ))}
               </section>
-            </section>
+
+              <section className="overflow-x-auto rounded-2xl border border-neutral-200 bg-white text-left">
+                <div className="min-w-[860px]">
+                  <div className="grid grid-cols-[1.6fr_.8fr_1.1fr_.8fr_.8fr_.8fr_.9fr_40px] gap-4 border-b border-neutral-200 px-5 py-3 text-[11px] font-black uppercase tracking-wider text-neutral-400">
+                    <span>Item</span><span>Size</span><span>Customer</span><span>Amount</span><span>Cost</span><span>Profit</span><span>Payment</span><span />
+                  </div>
+                  {manualSales.length === 0 ? (
+                    <div className="py-20 text-center text-sm text-neutral-400">No sales yet. Add one in Manual sales.</div>
+                  ) : manualSales.map((sale) => (
+                    <div key={sale.id} className="grid grid-cols-[1.6fr_.8fr_1.1fr_.8fr_.8fr_.8fr_.9fr_40px] items-center gap-4 border-b border-neutral-100 px-5 py-4 text-sm">
+                      <div><p className="font-bold">{sale.productName || sale.items || 'Not specified'}</p><p className="text-xs text-neutral-500">{sale.category}</p></div>
+                      <p>{sale.productId ? `${sale.size} x ${sale.quantity}` : '-'}</p>
+                      <div><p className="font-bold">{sale.customer}</p><p className="text-xs text-neutral-500">{sale.channel} • {sale.date}</p></div>
+                      <p className="font-black">{fmt(sale.amount)}</p>
+                      <p>{sale.productId ? fmt(saleCost(sale)) : '-'}</p>
+                      <p className={`font-black ${!sale.productId ? '' : saleProfit(sale) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{sale.productId ? fmt(saleProfit(sale)) : '-'}</p>
+                      <select aria-label="Payment" value={sale.payment} onChange={(event) => updateSalePayment(sale.id, event.target.value)} className="rounded-lg border border-neutral-300 px-2 py-2 text-xs font-bold">
+                        <option>Confirmed</option><option>Pending</option>
+                      </select>
+                      <button type="button" aria-label="Remove sale" onClick={() => removeSale(sale)} className="text-neutral-400 hover:text-red-600"><Trash2 size={16} /></button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
           )}
         </div>
       </main>

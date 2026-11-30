@@ -5,6 +5,7 @@ import { initialProducts } from './data/products';
 // Named Exports (2)
 import { Navbar } from './components/Navbar';
 import { LoginModal } from './components/LoginModal';
+import { getSoldOut } from './data/stock';
 
 // Default Exports (2 + App = 3)
 import ProductGrid from './components/ProductGrid';
@@ -71,6 +72,7 @@ function App() {
     return {
       ...item,
       price: sellingPrice > 0 ? sellingPrice : item.price,
+      soldOut: getSoldOut(stockValue),
     };
   });
 
@@ -86,6 +88,7 @@ function App() {
 
   // Add item with selected size (Medium or Large) to Cart
   const handleAddToCart = (product, size) => {
+    if (getSoldOut(productStock[product.id])[size]) return;
     setCart((prev) => {
       const existing = prev.find((i) => i.id === product.id && i.size === size);
       if (existing) {
