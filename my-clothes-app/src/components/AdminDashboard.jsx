@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, BarChart3, Boxes, CircleDollarSign, ClipboardCheck,
-  RotateCcw, ShoppingBag, Store,
+  ArrowLeft, BarChart3, Boxes, CircleDollarSign, ClipboardCheck, Menu,
+  ShoppingBag, Store,
   LogOut, Plus, Search,
 } from 'lucide-react';
 
@@ -42,6 +42,8 @@ export default function AdminDashboard({ products, onExit }) {
     customer: '', channel: 'Instagram', amount: '', payment: 'Confirmed', items: '', date: new Date().toISOString().slice(0, 10),
   });
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   useEffect(() => localStorage.setItem('interlude_orders', JSON.stringify(orders)), [orders]);
   useEffect(() => localStorage.setItem('interlude_stock', JSON.stringify(stock)), [stock]);
   useEffect(() => localStorage.setItem('interlude_sales_channels', JSON.stringify(channels)), [channels]);
@@ -57,6 +59,14 @@ export default function AdminDashboard({ products, onExit }) {
     return orderRevenue + manualRevenue;
   }, [orders, manualSales]);
 
+  const confirmedCost = useMemo(() => orders
+    .filter((order) => order.paymentStatus === 'Confirmed')
+    .reduce((sum, order) => sum + (order.items || []).reduce((itemSum, item) => {
+      const value = stock[item.id];
+      const cost = value && typeof value === 'object' ? Number(value.cost || 0) : 0;
+      return itemSum + cost * Number(item.quantity || 1);
+    }, 0), 0), [orders, stock]);
+
   const refundedAmount = useMemo(() => orders
     .filter((order) => order.refundStatus === 'Refunded')
     .reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
@@ -65,7 +75,7 @@ export default function AdminDashboard({ products, onExit }) {
     .filter((order) => order.paymentStatus !== 'Confirmed')
     .reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
 
-  const netIncome = confirmedRevenue - refundedAmount;
+  const netIncome = confirmedRevenue - confirmedCost - refundedAmount;
 
   const updateOrder = (id, field, value) => {
     setOrders((current) => current.map((order) => order.id === id ? { ...order, [field]: value } : order));
@@ -80,11 +90,6 @@ export default function AdminDashboard({ products, onExit }) {
     } else {
       setPinError('Incorrect admin PIN');
     }
-  };
-
-  const logout = () => {
-    sessionStorage.removeItem('interlude_admin');
-    setAuthenticated(false);
   };
 
   const addManualSale = (event) => {
@@ -104,6 +109,34 @@ export default function AdminDashboard({ products, onExit }) {
     if (!q) return true;
     return `${order.id} ${order.customer} ${order.channel}`.toLowerCase().includes(q);
   });
+
+  const getProductStock = (productId) => {
+    const value = stock[productId];
+    if (value && typeof value === 'object') {
+      return {
+        medium: Number(value.medium || 0),
+        large: Number(value.large || 0),
+        cost: Number(value.cost || 0),
+        selling: Number(value.selling || 0),
+      };
+    }
+    return {
+      medium: Number(value || 0),
+      large: 0,
+      cost: 0,
+      selling: 0,
+    };
+  };
+
+  const updateProductStock = (productId, field, value) => {
+    setStock((current) => ({
+      ...current,
+      [productId]: {
+        ...getProductStock(productId),
+        [field]: Math.max(0, Number(value)),
+      },
+    }));
+  };
 
   if (!authenticated) {
     return (
@@ -138,17 +171,25 @@ export default function AdminDashboard({ products, onExit }) {
     { id: 'overview', label: 'Overview', icon: BarChart3 },
     { id: 'orders', label: 'Orders', icon: ShoppingBag },
     { id: 'inventory', label: 'Stock', icon: Boxes },
-    { id: 'returns', label: 'Returns', icon: RotateCcw },
+    { id: 'returns', label: 'Returns', icon: Menu },
     { id: 'channels', label: 'Sales channels', icon: Store },
     { id: 'manual', label: 'Manual sales', icon: Plus },
   ];
 
   return (
     <div className="min-h-screen bg-neutral-100 text-neutral-900">
-      <aside className="fixed inset-y-0 left-0 z-40 w-64 bg-neutral-950 px-5 py-6 text-white">
-        <button onClick={onExit} className="mb-10 flex items-center gap-2 text-lg font-black">
-          <ArrowLeft size={18} /> Interlude.
-        </button>
+      <aside className={`fixed inset-y-0 left-0 z-40 bg-neutral-950 px-4 py-6 text-white transition-all duration-300 ${sidebarCollapsed ? 'w-20' : 'w-64'}`}>
+        <div className="mb-10 flex h-10 items-center gap-3">
+          <button
+            type="button"
+            aria-label={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+            onClick={() => setSidebarCollapsed((current) => !current)}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-white/10"
+          >
+            <Menu size={20} />
+          </button>
+          {!sidebarCollapsed && <span className="text-lg font-black whitespace-nowrap">Interlude.</span>}
+        </div>
         <nav className="space-y-1">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
@@ -160,24 +201,45 @@ export default function AdminDashboard({ products, onExit }) {
             </button>
           ))}
         </nav>
-        <button onClick={logout} className="absolute bottom-6 left-5 flex items-center gap-2 text-sm font-bold text-neutral-400 hover:text-white">
-          <LogOut size={17} /> Sign out
+        <button
+          type="button"
+          onClick={() => {
+            sessionStorage.removeItem('interlude_admin');
+            onExit();
+          }}
+          className="absolute bottom-6 left-4 flex h-12 items-center justify-center gap-3 rounded-xl border border-white/10 px-4 text-sm font-bold text-neutral-300 hover:bg-white hover:text-black"
+          style={{ width: sidebarCollapsed ? '48px' : '224px' }}
+        >
+          <LogOut size={18} />
+          {!sidebarCollapsed && <span>Logout</span>}
         </button>
       </aside>
 
-      <main className="ml-64 min-h-screen p-8">
+      <main className={`min-h-screen p-6 transition-all duration-300 ${sidebarCollapsed ? 'ml-20' : 'ml-64'}`}>
         <div className="mx-auto max-w-7xl">
           <header className="mb-8 flex items-end justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-400">Superuser dashboard</p>
               <h1 className="mt-1 text-3xl font-black">{tabs.find((tab) => tab.id === activeTab)?.label}</h1>
             </div>
-            {activeTab === 'orders' && (
-              <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search orders" className="rounded-xl border border-neutral-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-black" />
-              </div>
-            )}
+            <div className="flex items-center gap-3">
+              {activeTab === 'orders' && (
+                <div className="relative">
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search orders" className="rounded-xl border border-neutral-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-black" />
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.removeItem('interlude_admin');
+                  onExit();
+                }}
+                className="rounded-full border border-neutral-300 bg-white px-5 py-2.5 text-sm font-bold text-neutral-700 hover:border-black hover:text-black"
+              >
+                Logout
+              </button>
+            </div>
           </header>
 
           {activeTab === 'overview' && (
@@ -187,7 +249,7 @@ export default function AdminDashboard({ products, onExit }) {
                   { label: 'Net income', value: fmt(netIncome), icon: CircleDollarSign, tone: 'bg-emerald-500' },
                   { label: 'Confirmed sales', value: fmt(confirmedRevenue), icon: BarChart3, tone: 'bg-blue-500' },
                   { label: 'Pending payment', value: fmt(pendingPayments), icon: ClipboardCheck, tone: 'bg-amber-500' },
-                  { label: 'Refunded', value: fmt(refundedAmount), icon: RotateCcw, tone: 'bg-red-500' },
+                  { label: 'Refunded', value: fmt(refundedAmount), icon: Menu, tone: 'bg-red-500' },
                 ].map(({ label, value, icon: Icon, tone }) => (
                   <article key={label} className="rounded-2xl border border-neutral-200 bg-white p-5">
                     <div className={`mb-5 flex h-10 w-10 items-center justify-center rounded-xl text-white ${tone}`}><Icon size={19} /></div>
@@ -195,6 +257,36 @@ export default function AdminDashboard({ products, onExit }) {
                     <p className="mt-1 text-2xl font-black">{value}</p>
                   </article>
                 ))}
+              </section>
+
+              <section className="grid gap-6 lg:grid-cols-3">
+                <article className="rounded-2xl border border-neutral-200 bg-white p-5 lg:col-span-3">
+                  <div className="mb-5 flex items-end justify-between">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-400">Income overview</p>
+                      <h2 className="mt-1 text-xl font-black">Net income graph</h2>
+                    </div>
+                    <p className="text-sm font-black text-emerald-600">{fmt(netIncome)}</p>
+                  </div>
+                  <div className="grid h-52 grid-cols-4 items-end gap-4 rounded-xl border border-neutral-100 bg-neutral-50 px-5 pt-5">
+                    {[
+                      { label: 'Revenue', value: confirmedRevenue, color: 'bg-neutral-950' },
+                      { label: 'Cost', value: confirmedCost, color: 'bg-neutral-400' },
+                      { label: 'Refunded', value: refundedAmount, color: 'bg-red-500' },
+                      { label: 'Net profit', value: netIncome, color: 'bg-emerald-500' },
+                    ].map((bar) => {
+                      const maxValue = Math.max(confirmedRevenue, confirmedCost, refundedAmount, netIncome, 1);
+                      const height = Math.max(8, Math.round((Math.abs(bar.value) / maxValue) * 155));
+                      return (
+                        <div key={bar.label} className="flex h-full flex-col items-center justify-end pb-3">
+                          <span className="mb-2 text-[11px] font-black text-neutral-700">{fmt(bar.value)}</span>
+                          <div className={`w-full max-w-20 rounded-t-lg ${bar.color}`} style={{ height }} />
+                          <span className="mt-2 text-[11px] font-bold text-neutral-500">{bar.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
               </section>
 
               <section className="grid gap-6 lg:grid-cols-3">
@@ -216,7 +308,10 @@ export default function AdminDashboard({ products, onExit }) {
                 <article className="rounded-2xl border border-neutral-200 bg-white p-5">
                   <h2 className="font-black">Operations</h2>
                   <div className="mt-5 space-y-4">
-                    {[['Orders', orders.length], ['Pending dispatch', orders.filter((order) => order.dispatchStatus !== 'Dispatched').length], ['Active channels', channels.filter((channel) => channel.enabled).length], ['Low stock items', products.filter((product) => Number(stock[product.id] ?? 0) <= 2).length]].map(([label, value]) => (
+                    {[['Orders', orders.length], ['Pending dispatch', orders.filter((order) => order.dispatchStatus !== 'Dispatched').length], ['Active channels', channels.filter((channel) => channel.enabled).length], ['Low stock items', products.filter((product) => {
+                      const productStock = getProductStock(product.id);
+                      return productStock.medium + productStock.large <= 2;
+                    }).length]].map(([label, value]) => (
                       <div key={label} className="flex justify-between border-b border-neutral-100 pb-3"><span className="text-sm text-neutral-500">{label}</span><strong>{value}</strong></div>
                     ))}
                   </div>
@@ -254,35 +349,80 @@ export default function AdminDashboard({ products, onExit }) {
           )}
 
           {activeTab === 'inventory' && (
-            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {products.map((product) => (
-                <article key={product.id} className="flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4">
-                  <div className="h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-neutral-100">
-                    {product.image ? (
-                      <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-neutral-300"><Boxes size={20} /></div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-black">{product.name}</p>
-                    <p className="text-xs capitalize text-neutral-500">{product.category}</p>
-                    <div className="mt-3 flex items-center gap-2">
-                      <label className="text-xs font-bold text-neutral-400">Stock</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={stock[product.id] ?? 0}
-                        onChange={(event) => setStock((current) => ({
-                          ...current,
-                          [product.id]: Math.max(0, Number(event.target.value)),
-                        }))}
-                        className="w-20 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm font-bold"
-                      />
+            <section className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+              {products.map((product) => {
+                const productStock = getProductStock(product.id);
+                const unitProfit = productStock.selling - productStock.cost;
+
+                return (
+                  <article key={product.id} className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+                    <div className="flex gap-4">
+                      <div className="h-28 w-24 shrink-0 overflow-hidden rounded-xl border border-neutral-100 bg-neutral-100">
+                        {product.image ? (
+                          <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-neutral-300"><Boxes size={24} /></div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-base font-black">{product.name}</p>
+                        <p className="mt-1 text-xs font-bold uppercase tracking-wider text-neutral-400">{product.category}</p>
+                        <div className="mt-3 rounded-lg bg-neutral-50 px-3 py-2 text-xs font-bold text-neutral-600">
+                          Profit / unit: <span className={unitProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}>{fmt(unitProfit)}</span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="mt-5 grid grid-cols-2 gap-3">
+                      <label className="text-xs font-bold text-neutral-500">
+                        Medium stock
+                        <input
+                          type="number"
+                          min="0"
+                          value={productStock.medium}
+                          onChange={(event) => updateProductStock(product.id, 'medium', event.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-neutral-300 px-3 py-3 text-base font-black text-neutral-900 outline-none focus:border-black"
+                        />
+                      </label>
+                      <label className="text-xs font-bold text-neutral-500">
+                        Large stock
+                        <input
+                          type="number"
+                          min="0"
+                          value={productStock.large}
+                          onChange={(event) => updateProductStock(product.id, 'large', event.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-neutral-300 px-3 py-3 text-base font-black text-neutral-900 outline-none focus:border-black"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <label className="text-xs font-bold text-neutral-500">
+                        Cost price
+                        <input
+                          type="number"
+                          min="0"
+                          value={productStock.cost}
+                          onChange={(event) => updateProductStock(product.id, 'cost', event.target.value)}
+                          placeholder="KES"
+                          className="mt-1.5 w-full rounded-xl border border-neutral-300 px-3 py-3 text-base font-black text-neutral-900 outline-none focus:border-black"
+                        />
+                      </label>
+                      <label className="text-xs font-bold text-neutral-500">
+                        Selling price
+                        <input
+                          type="number"
+                          min="0"
+                          value={productStock.selling}
+                          onChange={(event) => updateProductStock(product.id, 'selling', event.target.value)}
+                          placeholder="KES"
+                          className="mt-1.5 w-full rounded-xl border border-neutral-300 px-3 py-3 text-base font-black text-neutral-900 outline-none focus:border-black"
+                        />
+                      </label>
+                    </div>
+                  </article>
+                );
+              })}
             </section>
           )}
 
