@@ -114,10 +114,10 @@ export default function AdminDashboard({ products, onExit }) {
     const value = stock[productId];
     if (value && typeof value === 'object') {
       return {
-        medium: Number(value.medium || 0),
-        large: Number(value.large || 0),
-        cost: Number(value.cost || 0),
-        selling: Number(value.selling || 0),
+        medium: value.medium === '' ? '' : Number(value.medium || 0),
+        large: value.large === '' ? '' : Number(value.large || 0),
+        cost: value.cost === '' ? '' : Number(value.cost || 0),
+        selling: value.selling === '' ? '' : Number(value.selling || 0),
       };
     }
     return {
@@ -133,7 +133,7 @@ export default function AdminDashboard({ products, onExit }) {
       ...current,
       [productId]: {
         ...getProductStock(productId),
-        [field]: Math.max(0, Number(value)),
+        [field]: value === '' ? '' : Math.max(0, Number(value)),
       },
     }));
   };
@@ -378,7 +378,7 @@ export default function AdminDashboard({ products, onExit }) {
             <section className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
               {products.map((product) => {
                 const productStock = getProductStock(product.id);
-                const unitProfit = productStock.selling - productStock.cost;
+                const unitProfit = Number(productStock.selling || 0) - Number(productStock.cost || 0);
 
                 return (
                   <article key={product.id} className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
