@@ -18,11 +18,11 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
 
   return (
     <main className="max-w-7xl mx-auto px-6 py-10">
-      {/* Header showing current filter or all 32 items */}
+      {/* Header showing the current filter or all available pieces */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 border-b border-neutral-200 pb-4">
         <div>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight text-neutral-900">
-            {searchQuery ? `Showing results for "${searchQuery}"` : 'All Pieces (32 Items)'}
+            {searchQuery ? `Showing results for "${searchQuery}"` : `All Pieces (${products.length} Items)`}
           </h1>
           <p className="text-sm text-neutral-500 mt-1">
             Click any piece to select Medium or Large and add to your bag.
@@ -43,7 +43,7 @@ const ProductGrid = ({ products, searchQuery, onAddToCart }) => {
           </p>
         </div>
       ) : (
-        /* 32-Item Grid Container */
+        /* Photo-backed product grid */
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {products.map((item) => (
             <div
