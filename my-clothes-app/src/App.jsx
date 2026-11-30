@@ -146,7 +146,6 @@ function App() {
         currentUser={currentUser}
         onLogin={handleLogin}
         onLogout={handleLogout}
-        membersDatabase={membersDatabase}
       />
     </div>
   );

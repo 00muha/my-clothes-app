@@ -7,138 +7,218 @@ export const LoginModal = ({
   currentUser,
   onLogin,
   onLogout,
-  membersDatabase,
 }) => {
+  const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [viewDatabase, setViewDatabase] = useState(false);
+  const [password, setPassword] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!name.trim() || !email.trim()) return;
-    onLogin({
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim() || 'N/A',
-      joinedAt: new Date().toLocaleString(),
-    });
+  const completeSignIn = (member) => {
+    onLogin(member);
     setName('');
     setEmail('');
     setPhone('');
+    setPassword('');
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    if (mode === 'signup' && !name.trim()) return;
+
+    completeSignIn({
+      name: name.trim() || email.split('@')[0] || 'Interlude Member',
+      email: email.trim(),
+      phone: phone.trim() || 'N/A',
+      provider: 'Email',
+      joinedAt: new Date().toLocaleString(),
+    });
+  };
+
+  const handlePhoneContinue = (event) => {
+    event.preventDefault();
+    if (!phone.trim()) return;
+
+    completeSignIn({
+      name: 'Phone Member',
+      email: 'N/A',
+      phone: phone.trim(),
+      provider: 'Phone',
+      joinedAt: new Date().toLocaleString(),
+    });
+  };
+
+  const handleProviderLogin = (provider) => {
+    completeSignIn({
+      name: `${provider} Member`,
+      email: `${provider.toLowerCase()}@member.local`,
+      phone: 'N/A',
+      provider,
+      joinedAt: new Date().toLocaleString(),
+    });
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
-        <div className="flex justify-between items-center border-b border-neutral-200 pb-3 mb-4">
-          <h2 className="text-xl font-black">Interlude. Members</h2>
-          <button onClick={onClose} className="text-neutral-500 hover:text-black font-bold">
-            ✕
-          </button>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="relative max-h-[92vh] w-full max-w-[440px] overflow-y-auto rounded-[28px] bg-white px-7 py-6 shadow-2xl sm:px-9">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close login"
+          className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-xl text-neutral-500 hover:bg-neutral-100 hover:text-black"
+        >
+          ×
+        </button>
 
-        {/* Toggle between Member Login & Your Database Log */}
-        <div className="flex gap-2 mb-5">
-          <button
-            onClick={() => setViewDatabase(false)}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg border ${
-              !viewDatabase ? 'bg-black text-white border-black' : 'bg-neutral-100 text-neutral-700'
-            }`}
-          >
-            Member Login
-          </button>
-          <button
-            onClick={() => setViewDatabase(true)}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg border ${
-              viewDatabase ? 'bg-black text-white border-black' : 'bg-neutral-100 text-neutral-700'
-            }`}
-          >
-            Database ({membersDatabase.length})
-          </button>
-        </div>
-
-        {viewDatabase ? (
-          /* Database View showing everyone who logged in */
-          <div className="max-h-64 overflow-y-auto space-y-2">
-            <p className="text-xs text-neutral-500 mb-2">
-              Logged-in & registered Interlude. members:
-            </p>
-            {membersDatabase.length === 0 ? (
-              <p className="text-sm text-neutral-400 text-center py-6">No members logged in yet.</p>
-            ) : (
-              membersDatabase.map((member, index) => (
-                <div
-                  key={index}
-                  className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg text-xs"
-                >
-                  <p className="font-bold text-neutral-900">{member.name}</p>
-                  <p className="text-neutral-600">{member.email}</p>
-                  <p className="text-neutral-500">Phone: {member.phone}</p>
-                  <p className="text-[10px] text-neutral-400 mt-1">Logged in: {member.joinedAt}</p>
-                </div>
-              ))
-            )}
-          </div>
-        ) : currentUser ? (
-          /* Currently Logged-In Screen */
-          <div className="text-center py-4 space-y-3">
-            <p className="text-sm text-neutral-600">Logged in as</p>
-            <p className="text-lg font-black text-neutral-900">{currentUser.name}</p>
-            <p className="text-xs text-neutral-500">{currentUser.email}</p>
+        {currentUser ? (
+          <div className="py-10 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-neutral-950 text-2xl font-black text-white">
+              {currentUser.name?.[0]?.toUpperCase() || 'I'}
+            </div>
+            <p className="text-sm text-neutral-500">Signed in as</p>
+            <h2 className="mt-1 text-2xl font-black text-neutral-900">{currentUser.name}</h2>
+            <p className="mt-1 text-sm text-neutral-500">{currentUser.email !== 'N/A' ? currentUser.email : currentUser.phone}</p>
             <button
+              type="button"
               onClick={onLogout}
-              className="mt-4 w-full border border-red-500 text-red-600 py-2.5 rounded-xl text-xs font-bold uppercase hover:bg-red-50"
+              className="mt-8 w-full rounded-xl border border-neutral-300 py-3 text-sm font-bold hover:border-black"
             >
-              Log Out
+              Log out
             </button>
           </div>
         ) : (
-          /* Member Sign-In Form */
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1">Full Name</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Brian Kamau"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm"
-              />
+          <>
+            <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200 bg-neutral-50 text-xl font-black text-neutral-950">
+              I
             </div>
-            <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm"
-              />
+
+            <h2 className="text-center text-[26px] font-bold tracking-tight text-neutral-950">
+              {mode === 'login' ? 'Welcome back' : 'Create your account'}
+            </h2>
+            <p className="mt-2 text-center text-sm text-neutral-500">
+              {mode === 'login' ? 'Log in to continue to Interlude.' : 'Join Interlude. to shop and track orders.'}
+            </p>
+
+            <div className="mt-6 grid grid-cols-2 rounded-xl border border-neutral-200 p-1">
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'login' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('signup')}
+                className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === 'signup' ? 'bg-neutral-950 text-white' : 'text-neutral-500 hover:text-black'}`}
+              >
+                Sign up
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1">
-                Phone Number (Optional)
-              </label>
-              <input
-                type="tel"
-                placeholder="0712 345 678"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm"
-              />
+
+            <div className="mt-5 space-y-3">
+              <button
+                type="button"
+                onClick={() => handleProviderLogin('Google')}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+                  <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.31 2.99-7.35Z"/>
+                  <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.42l-3.23-2.5c-.9.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.12H3.06v2.58A10 10 0 0 0 12 22Z"/>
+                  <path fill="#FBBC05" d="A6.35 6.35 0 0 1 5.39 12c0-.98.17-1.93.5-2.8V6.62H3.06A10 10 0 0 0 2 12c0 1.6.38 3.12 1.06 4.38l2.83-2.18c-.33-.71-.5-1.42-.5-2.2Z"/>
+                  <path fill="#EA4335" d="M12 5.96c1.47 0 2.79.51 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.62l3.33 2.58C7.18 7.72 9.39 5.96 12 5.96Z"/>
+                </svg>
+                Continue with Google
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleProviderLogin('Apple')}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-neutral-950" aria-hidden="true">
+                  <path d="M16.7 12.7c0-2.2 1.8-3.25 1.88-3.31a4.03 4.03 0 0 0-3.18-1.72c-1.35-.14-2.64.8-3.32.8-.69 0-1.73-.78-2.86-.75a4.2 4.2 0 0 0-3.54 2.16c-1.51 2.61-.39 6.47 1.08 8.59.72 1.04 1.57 2.2 2.69 2.16 1.08-.04 1.49-.7 2.8-.7 1.3 0 1.67.7 2.81.68 1.16-.02 1.89-1.06 2.6-2.11a8.73 8.73 0 0 0 1.18-2.41 3.78 3.78 0 0 1-2.14-3.39ZM14.43 6.1A3.86 3.86 0 0 0 15.31 3a3.94 3.94 0 0 0-2.56 1.16 3.7 3.7 0 0 0-.91 2.88 3.27 3.27 0 0 0 2.59-.94Z"/>
+                </svg>
+                Continue with Apple
+              </button>
             </div>
-            <button
-              type="submit"
-              className="w-full bg-black text-white py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-neutral-800 mt-2"
-            >
-              Join / Log In
-            </button>
-          </form>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-neutral-200" />
+              <span className="text-xs font-medium text-neutral-400">or</span>
+              <div className="h-px flex-1 bg-neutral-200" />
+            </div>
+
+            {mode === 'signup' && (
+              <div className="mb-3">
+                <label className="mb-1.5 block text-sm font-bold text-neutral-800">Full name</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Your name"
+                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                />
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label className="mb-1.5 block text-sm font-bold text-neutral-800">Email address</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                />
+              </div>
+
+              {mode === 'signup' && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-neutral-800">Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Create a password"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                  />
+                </div>
+              )}
+
+              <button type="submit" className="w-full rounded-xl bg-neutral-950 py-3.5 text-sm font-bold text-white transition hover:bg-neutral-800">
+                {mode === 'login' ? 'Continue' : 'Create account'}
+              </button>
+            </form>
+
+            <form onSubmit={handlePhoneContinue} className="mt-4">
+              <label className="mb-1.5 block text-sm font-bold text-neutral-800">Phone number</label>
+              <div className="flex gap-2">
+                <div className="flex w-24 items-center justify-center rounded-xl border border-neutral-300 text-sm font-bold">🇰🇪 +254</div>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder="712 345 678"
+                  className="min-w-0 flex-1 rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950"
+                />
+              </div>
+              <button type="submit" className="mt-3 w-full rounded-xl border border-neutral-300 py-3 text-sm font-bold hover:border-neutral-950">
+                Continue with phone
+              </button>
+            </form>
+
+            <p className="mt-6 text-center text-xs leading-5 text-neutral-400">
+              By continuing, you agree to Interlude.’s Terms and Privacy Policy.
+            </p>
+          </>
         )}
       </div>
     </div>
