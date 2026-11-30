@@ -113,7 +113,6 @@ function App() {
           setIsAdminView(true);
           window.location.hash = 'admin';
         }}
-        onLogout={handleLogout}
       />
 
       {isAdminView || isAdminOpen ? (
