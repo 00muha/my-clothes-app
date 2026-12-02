@@ -1,6 +1,27 @@
 // src/components/LoginModal.jsx
 import { useState } from 'react';
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
+  || '1004343700543-7fk0kpicv0vt2moc4cpmdr2pdc5ndpan.apps.googleusercontent.com';
+
+let googleIdentityScriptPromise;
+
+const loadGoogleIdentityScript = () => {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  if (!googleIdentityScriptPromise) {
+    googleIdentityScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Google sign-in could not be loaded. Check your internet connection and try again.'));
+      document.head.appendChild(script);
+    });
+  }
+  return googleIdentityScriptPromise;
+};
+
 export const LoginModal = ({
   isOpen,
   onClose,
@@ -21,6 +42,8 @@ export const LoginModal = ({
   const [phoneError, setPhoneError] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginStep, setLoginStep] = useState('identity');
+  const [providerError, setProviderError] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   if (!isOpen) return null;
 
@@ -36,6 +59,8 @@ export const LoginModal = ({
     setPhoneStep('phone');
     setPhoneError('');
     setLoginError('');
+    setProviderError('');
+    setIsGoogleLoading(false);
     setLoginStep('identity');
     setMode('login');
   };
@@ -188,14 +213,74 @@ export const LoginModal = ({
     });
   };
 
-  const handleProviderLogin = (provider) => {
-    completeSignIn({
-      name: `${provider} Member`,
-      email: `${provider.toLowerCase()}@member.local`,
-      phone: 'N/A',
-      provider,
-      joinedAt: new Date().toLocaleString(),
-    });
+  const handleProviderLogin = async () => {
+    setProviderError('');
+    setIsGoogleLoading(true);
+
+    try {
+      await loadGoogleIdentityScript();
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          setIsGoogleLoading(false);
+          if (!response.credential) {
+            setProviderError('Google did not return an account. Please try again.');
+            return;
+          }
+
+          try {
+            const encodedPayload = response.credential.split('.')[1]
+              .replace(/-/g, '+')
+              .replace(/_/g, '/');
+            const binaryPayload = window.atob(encodedPayload.padEnd(Math.ceil(encodedPayload.length / 4) * 4, '='));
+            const payloadBytes = Uint8Array.from(binaryPayload, (character) => character.charCodeAt(0));
+            const profile = JSON.parse(new TextDecoder().decode(payloadBytes));
+            if (!profile.sub || !profile.email) throw new Error('Google profile is missing an email address.');
+
+            let members;
+            try {
+              members = JSON.parse(localStorage.getItem('interlude_members') || '[]');
+            } catch {
+              members = [];
+            }
+
+            const normalizedEmail = profile.email.trim().toLowerCase();
+            const existingMember = members.find((member) =>
+              member.googleId === profile.sub || (member.email || '').toLowerCase() === normalizedEmail
+            ) || {};
+            const member = {
+              ...existingMember,
+              name: profile.name || normalizedEmail.split('@')[0],
+              email: normalizedEmail,
+              phone: existingMember.phone || 'N/A',
+              provider: 'Google',
+              googleId: profile.sub,
+              picture: profile.picture || '',
+              joinedAt: existingMember.joinedAt || new Date().toLocaleString(),
+            };
+
+            localStorage.setItem('interlude_members', JSON.stringify([
+              member,
+              ...members.filter((savedMember) =>
+                savedMember.googleId !== profile.sub && (savedMember.email || '').toLowerCase() !== normalizedEmail
+              ),
+            ]));
+            completeSignIn(member);
+          } catch (error) {
+            setProviderError(error.message || 'Could not read your Google account. Please try again.');
+          }
+        },
+      });
+      window.google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          setIsGoogleLoading(false);
+          setProviderError('Google sign-in could not open. Check the OAuth client ID and authorized website domain.');
+        }
+      });
+    } catch (error) {
+      setIsGoogleLoading(false);
+      setProviderError(error.message || 'Google sign-in could not be loaded. Please try again.');
+    }
   };
 
   return (
@@ -359,8 +444,9 @@ export const LoginModal = ({
             <div className="mt-5 space-y-3">
               <button
                 type="button"
-                onClick={() => handleProviderLogin('Google')}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
+                onClick={handleProviderLogin}
+                disabled={isGoogleLoading}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50 disabled:cursor-wait disabled:opacity-60"
               >
                 <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
                   <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.31 2.99-7.35Z"/>
@@ -368,18 +454,7 @@ export const LoginModal = ({
                   <path fill="#FBBC05" d="A6.35 6.35 0 0 1 5.39 12c0-.98.17-1.93.5-2.8V6.62H3.06A10 10 0 0 0 2 12c0 1.6.38 3.12 1.06 4.38l2.83-2.18c-.33-.71-.5-1.42-.5-2.2Z"/>
                   <path fill="#EA4335" d="M12 5.96c1.47 0 2.79.51 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.62l3.33 2.58C7.18 7.72 9.39 5.96 12 5.96Z"/>
                 </svg>
-                Continue with Google
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleProviderLogin('Apple')}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50"
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-neutral-950" aria-hidden="true">
-                  <path d="M16.7 12.7c0-2.2 1.8-3.25 1.88-3.31a4.03 4.03 0 0 0-3.18-1.72c-1.35-.14-2.64.8-3.32.8-.69 0-1.73-.78-2.86-.75a4.2 4.2 0 0 0-3.54 2.16c-1.51 2.61-.39 6.47 1.08 8.59.72 1.04 1.57 2.2 2.69 2.16 1.08-.04 1.49-.7 2.8-.7 1.3 0 1.67.7 2.81.68 1.16-.02 1.89-1.06 2.6-2.11a8.73 8.73 0 0 0 1.18-2.41 3.78 3.78 0 0 1-2.14-3.39ZM14.43 6.1A3.86 3.86 0 0 0 15.31 3a3.94 3.94 0 0 0-2.56 1.16 3.7 3.7 0 0 0-.91 2.88 3.27 3.27 0 0 0 2.59-.94Z"/>
-                </svg>
-                Continue with Apple
+                {isGoogleLoading ? 'Connecting to Google…' : 'Continue with Google'}
               </button>
 
               <button
@@ -395,6 +470,7 @@ export const LoginModal = ({
                 Continue with phone
               </button>
             </div>
+            {providerError && <p role="alert" className="mt-3 text-center text-sm text-red-600">{providerError}</p>}
 
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-neutral-200" />

@@ -33,6 +33,8 @@ jobs:
         run: npm ci
       - name: Build
         working-directory: my-clothes-app
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
