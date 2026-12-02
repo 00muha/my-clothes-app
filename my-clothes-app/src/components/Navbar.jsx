@@ -33,10 +33,11 @@ export const Navbar = ({
         {/* Brand Title styled after your Interlude. image */}
         <button
           onClick={onResetHome}
-          className="text-3xl font-black tracking-tighter text-neutral-900 cursor-pointer select-none"
+          className="flex items-center gap-2 text-3xl font-black tracking-tighter text-neutral-900 cursor-pointer select-none"
           style={{ fontFamily: "'Arial Black', Impact, sans-serif" }}
         >
-          Interlude.
+          <img src={`${import.meta.env.BASE_URL}favicon.jpeg`} alt="" className="h-8 w-8 object-cover" />
+          <span>Interlude.</span>
         </button>
 
         {/* Search Bar with "eg. hoodies, pants, jeans, jorts and shirts" */}
