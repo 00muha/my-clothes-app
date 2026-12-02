@@ -1,5 +1,5 @@
 // src/components/LoginModal.jsx
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   || '1004343700543-7fk0kpicv0vt2moc4cpmdr2pdc5ndpan.apps.googleusercontent.com';
@@ -44,8 +44,9 @@ export const LoginModal = ({
   const [loginStep, setLoginStep] = useState('identity');
   const [providerError, setProviderError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-
-  if (!isOpen) return null;
+  const googleButtonRef = useRef(null);
+  const googleInitializedRef = useRef(false);
+  const googleCredentialHandlerRef = useRef(null);
 
   const completeSignIn = (member) => {
     onLogin(member);
@@ -213,75 +214,104 @@ export const LoginModal = ({
     });
   };
 
-  const handleProviderLogin = async () => {
+  const handleGoogleCredential = (response) => {
+    setIsGoogleLoading(false);
+    if (!response.credential) {
+      setProviderError('Google did not return an account. Please try again.');
+      return;
+    }
+
+    try {
+      const encodedPayload = response.credential.split('.')[1]
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+      const binaryPayload = window.atob(encodedPayload.padEnd(Math.ceil(encodedPayload.length / 4) * 4, '='));
+      const payloadBytes = Uint8Array.from(binaryPayload, (character) => character.charCodeAt(0));
+      const profile = JSON.parse(new TextDecoder().decode(payloadBytes));
+      if (!profile.sub || !profile.email) throw new Error('Google profile is missing an email address.');
+
+      let members;
+      try {
+        members = JSON.parse(localStorage.getItem('interlude_members') || '[]');
+      } catch {
+        members = [];
+      }
+
+      const normalizedEmail = profile.email.trim().toLowerCase();
+      const existingMember = members.find((member) =>
+        member.googleId === profile.sub || (member.email || '').toLowerCase() === normalizedEmail
+      ) || {};
+      const member = {
+        ...existingMember,
+        name: profile.name || normalizedEmail.split('@')[0],
+        email: normalizedEmail,
+        phone: existingMember.phone || 'N/A',
+        provider: 'Google',
+        googleId: profile.sub,
+        picture: profile.picture || '',
+        joinedAt: existingMember.joinedAt || new Date().toLocaleString(),
+      };
+
+      localStorage.setItem('interlude_members', JSON.stringify([
+        member,
+        ...members.filter((savedMember) =>
+          savedMember.googleId !== profile.sub && (savedMember.email || '').toLowerCase() !== normalizedEmail
+        ),
+      ]));
+      completeSignIn(member);
+    } catch (error) {
+      setProviderError(error.message || 'Could not read your Google account. Please try again.');
+    }
+  };
+
+  googleCredentialHandlerRef.current = handleGoogleCredential;
+
+  const shouldRenderGoogleButton = isOpen && !currentUser && !phoneFlow;
+  useEffect(() => {
+    if (!shouldRenderGoogleButton || !googleButtonRef.current) return undefined;
+
+    let cancelled = false;
     setProviderError('');
     setIsGoogleLoading(true);
 
-    try {
-      await loadGoogleIdentityScript();
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: (response) => {
-          setIsGoogleLoading(false);
-          if (!response.credential) {
-            setProviderError('Google did not return an account. Please try again.');
-            return;
-          }
+    loadGoogleIdentityScript()
+      .then(() => {
+        if (cancelled || !googleButtonRef.current) return;
 
-          try {
-            const encodedPayload = response.credential.split('.')[1]
-              .replace(/-/g, '+')
-              .replace(/_/g, '/');
-            const binaryPayload = window.atob(encodedPayload.padEnd(Math.ceil(encodedPayload.length / 4) * 4, '='));
-            const payloadBytes = Uint8Array.from(binaryPayload, (character) => character.charCodeAt(0));
-            const profile = JSON.parse(new TextDecoder().decode(payloadBytes));
-            if (!profile.sub || !profile.email) throw new Error('Google profile is missing an email address.');
-
-            let members;
-            try {
-              members = JSON.parse(localStorage.getItem('interlude_members') || '[]');
-            } catch {
-              members = [];
-            }
-
-            const normalizedEmail = profile.email.trim().toLowerCase();
-            const existingMember = members.find((member) =>
-              member.googleId === profile.sub || (member.email || '').toLowerCase() === normalizedEmail
-            ) || {};
-            const member = {
-              ...existingMember,
-              name: profile.name || normalizedEmail.split('@')[0],
-              email: normalizedEmail,
-              phone: existingMember.phone || 'N/A',
-              provider: 'Google',
-              googleId: profile.sub,
-              picture: profile.picture || '',
-              joinedAt: existingMember.joinedAt || new Date().toLocaleString(),
-            };
-
-            localStorage.setItem('interlude_members', JSON.stringify([
-              member,
-              ...members.filter((savedMember) =>
-                savedMember.googleId !== profile.sub && (savedMember.email || '').toLowerCase() !== normalizedEmail
-              ),
-            ]));
-            completeSignIn(member);
-          } catch (error) {
-            setProviderError(error.message || 'Could not read your Google account. Please try again.');
-          }
-        },
-      });
-      window.google.accounts.id.prompt((notification) => {
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          setIsGoogleLoading(false);
-          setProviderError('Google sign-in could not open. Check the OAuth client ID and authorized website domain.');
+        if (!googleInitializedRef.current) {
+          window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: (response) => googleCredentialHandlerRef.current?.(response),
+            auto_select: false,
+          });
+          googleInitializedRef.current = true;
         }
+
+        const buttonWidth = Math.floor(googleButtonRef.current.getBoundingClientRect().width);
+        window.google.accounts.id.renderButton(googleButtonRef.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'center',
+          width: buttonWidth,
+        });
+        setIsGoogleLoading(false);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setIsGoogleLoading(false);
+        setProviderError(error.message || 'Google sign-in could not be loaded. Please try again.');
       });
-    } catch (error) {
-      setIsGoogleLoading(false);
-      setProviderError(error.message || 'Google sign-in could not be loaded. Please try again.');
-    }
-  };
+
+    return () => {
+      cancelled = true;
+      googleButtonRef.current?.replaceChildren();
+    };
+  }, [shouldRenderGoogleButton]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
@@ -442,20 +472,10 @@ export const LoginModal = ({
             </div>
 
             <div className="mt-5 space-y-3">
-              <button
-                type="button"
-                onClick={handleProviderLogin}
-                disabled={isGoogleLoading}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-50 disabled:cursor-wait disabled:opacity-60"
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-                  <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.31 2.99-7.35Z"/>
-                  <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.42l-3.23-2.5c-.9.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.12H3.06v2.58A10 10 0 0 0 12 22Z"/>
-                  <path fill="#FBBC05" d="A6.35 6.35 0 0 1 5.39 12c0-.98.17-1.93.5-2.8V6.62H3.06A10 10 0 0 0 2 12c0 1.6.38 3.12 1.06 4.38l2.83-2.18c-.33-.71-.5-1.42-.5-2.2Z"/>
-                  <path fill="#EA4335" d="M12 5.96c1.47 0 2.79.51 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.62l3.33 2.58C7.18 7.72 9.39 5.96 12 5.96Z"/>
-                </svg>
-                {isGoogleLoading ? 'Connecting to Google…' : 'Continue with Google'}
-              </button>
+              <div className="relative min-h-12 w-full">
+                <div ref={googleButtonRef} className="flex min-h-12 w-full justify-center" />
+                {isGoogleLoading && <span className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">Loading Google sign-in…</span>}
+              </div>
 
               <button
                 type="button"
